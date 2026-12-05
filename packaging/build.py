@@ -205,6 +205,18 @@ def build_deb(apps, slugs, pkg, frozen, outdir):
                 d = os.path.join(root, "usr", "share", "icons", "hicolor", f"{size}x{size}", "apps")
                 os.makedirs(d, exist_ok=True)
                 shutil.copy2(src, os.path.join(d, f"{s}.png"))
+    # extra commands and menu entries of a program (Digonto SSH: digonto-terminal, the terminal of the system)
+    extra = main.get("deb_extra") or {}
+    for name, args in (extra.get("bin") or {}).items():
+        launcher = os.path.join(root, "usr", "bin", name)
+        with open(launcher, "w") as f:
+            f.write(f'#!/bin/sh\nexec {exe} {args} "$@"\n')
+        os.chmod(launcher, 0o755)
+    for fname, fields in (extra.get("desktop") or {}).items():
+        apps_dir = os.path.join(root, "usr", "share", "applications")
+        os.makedirs(apps_dir, exist_ok=True)
+        with open(os.path.join(apps_dir, fname), "w") as f:
+            f.write("[Desktop Entry]\n" + "".join(f"{k}={v}\n" for k, v in fields.items()))
     if mimes:
         d = os.path.join(root, "usr", "share", "mime", "packages")
         os.makedirs(d)
@@ -245,9 +257,15 @@ def build_deb(apps, slugs, pkg, frozen, outdir):
                                     "gtk-update-icon-cache -q -t -f /usr/share/icons/hicolor 2>/dev/null || true\n"),
                        ("postrm", "update-desktop-database -q /usr/share/applications 2>/dev/null || true\n"
                                   "update-mime-database /usr/share/mime 2>/dev/null || true\n")):
+        body += extra.get(name, "")
         p = os.path.join(deb, name)
         with open(p, "w") as f:
             f.write("#!/bin/sh\nset -e\n" + body)
+        os.chmod(p, 0o755)
+    if extra.get("prerm"):
+        p = os.path.join(deb, "prerm")
+        with open(p, "w") as f:
+            f.write("#!/bin/sh\nset -e\n" + extra["prerm"])
         os.chmod(p, 0o755)
     os.makedirs(outdir, exist_ok=True)
     out = os.path.join(outdir, f"{pkg}_{ver}_{'arm64' if platform.machine() in ('aarch64', 'arm64') else 'amd64'}.deb")

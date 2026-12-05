@@ -289,3 +289,8 @@ shiboken6==6.10.3 \
     # via
     #   -r in.txt
     #   pyside6-essentials
+pywinpty==3.1.2 ; sys_platform == 'win32' \
+    --hash=sha256:a58997fa8519694725dca4a297aa7bebada3675263742cfb12fbc5eb09d466e7 \
+    --hash=sha256:220e30a8cccd7f0be3356d4e3e56fdcda2ae45edc1de526b440c4031fe9308da \
+    --hash=sha256:d968dc4300b497f048318387781ed9931dc0038815f25b4f642a1749448769cb
+    # via digonto-ssh (the terminal of this computer on Windows)

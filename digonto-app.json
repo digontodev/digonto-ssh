@@ -1,12 +1,13 @@
 {
   "slug": "digonto-ssh",
   "name": "Digonto SSH",
-  "version": "1.7.6",
-  "comment": "SSH terminal and SFTP files, with your servers synced through your own encrypted vault",
+  "version": "1.8.0",
+  "comment": "Terminal of this computer and SSH + SFTP to your servers, kept in your own encrypted vault",
   "entry": "digonto_ssh_app.py",
   "files": [
     "digonto_ssh_app.py",
     "digonto_ui.py",
+    "digonto_frame.py",
     "sshkit",
     "assets",
     "requirements.txt",
@@ -20,12 +21,37 @@
   ],
   "openssh_server": true,
   "macos_min": 13,
-  "categories": "Network;RemoteAccess;Utility;",
-  "keywords": "ssh;sftp;terminal;server;",
+  "categories": "System;TerminalEmulator;Network;RemoteAccess;",
+  "keywords": "ssh;sftp;terminal;shell;console;command;prompt;server;",
   "wm_class": "digonto-ssh",
   "legacy": {
     "linux": [],
     "darwin": [],
     "windows": []
+  },
+  "deb_extra": {
+    "bin": {
+      "digonto-terminal": "--guest"
+    },
+    "desktop": {
+      "digonto-terminal.desktop": {
+        "Type": "Application",
+        "Name": "Digonto Terminal",
+        "GenericName": "Terminal",
+        "Comment": "The terminal of this computer (Digonto SSH in guest mode)",
+        "Exec": "/usr/bin/digonto-terminal",
+        "Icon": "digonto-ssh",
+        "Terminal": "false",
+        "Categories": "System;TerminalEmulator;",
+        "Keywords": "terminal;shell;console;command;prompt;",
+        "StartupWMClass": "digonto-ssh",
+        "NoDisplay": "true",
+        "X-TerminalArgExec": "-e",
+        "X-TerminalArgDir": "--working-directory=",
+        "X-TerminalArgTitle": "-T"
+      }
+    },
+    "postinst": "update-alternatives --install /usr/bin/x-terminal-emulator x-terminal-emulator /usr/bin/digonto-terminal 20 || true\n",
+    "prerm": "if [ \"$1\" = remove ] || [ \"$1\" = deconfigure ]; then update-alternatives --remove x-terminal-emulator /usr/bin/digonto-terminal || true; fi\n"
   }
 }
