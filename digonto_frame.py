@@ -137,14 +137,19 @@ def _os_id():
     return ""
 
 
-def menu_place():
-    """'native' (macOS menu bar), 'topbar' (Digonto OS: the top bar has the menus) or 'frame' (inside our title bar)"""
+def menu_place(menus_elsewhere=False):
+    """where the program's menus go:
+    'native'  macOS menu bar - and Linux desktops with a global menu (Qt exports the menus there by itself);
+    'topbar'  Digonto OS, for programs whose every command is also in the window (gear menu): the top bar's
+              standard menus are enough there;
+    'frame'   inside our title bar (Ubuntu, Debian, Windows, and Digonto OS while its top bar cannot show a
+              program's own menus)"""
     forced = os.environ.get("DIGONTO_MENUS", "")
     if forced in ("native", "topbar", "frame"):
         return forced
     if MAC:
         return "native"
-    if sys.platform.startswith("linux") and _os_id() == "digonto" and _is_gnome():
+    if menus_elsewhere and sys.platform.startswith("linux") and _os_id() == "digonto" and _is_gnome():
         return "topbar"
     return "frame"
 
@@ -277,10 +282,21 @@ QGroupBox {{ background: rgba(255,255,255,0.04); border: 1px solid rgba(255,255,
 QGroupBox::title {{ subcontrol-origin: margin; left: 12px; padding: 0 6px; color: {AMBER_LIGHT}; }}
 QTabWidget::pane {{ border: 0; background: transparent; }}
 QTabBar {{ background: transparent; }}
-QTabBar::tab {{ background: transparent; color: {MUTED}; padding: 8px 14px; margin-right: 2px;
+QTabBar::tab {{ background: transparent; color: {MUTED}; padding: 6px 12px; margin-right: 4px;
+               border: 1px solid rgba(255,255,255,0.20); border-bottom: 0;
                border-top-left-radius: 8px; border-top-right-radius: 8px; }}
-QTabBar::tab:selected {{ background: rgba(255,255,255,0.10); color: {TEXT}; }}
+QTabBar::tab:selected {{ background: {SOLID}; color: {TEXT}; border-color: rgba(255,255,255,0.26); }}
 QTabBar::tab:hover:!selected {{ background: rgba(255,255,255,0.05); }}
+QTabBar::tab:bottom {{ border: 1px solid rgba(255,255,255,0.20); border-top: 0; border-radius: 0;
+               border-bottom-left-radius: 8px; border-bottom-right-radius: 8px; }}
+QPushButton#dgNewTab, QToolButton#dgNewTab {{ padding: 0; background: transparent; min-width: 34px; max-width: 34px;
+               min-height: 32px; max-height: 32px; border: 1px solid rgba(255,255,255,0.20); border-bottom: 0;
+               border-top-left-radius: 8px; border-top-right-radius: 8px; border-bottom-left-radius: 0; border-bottom-right-radius: 0; }}
+QPushButton#dgNewTab:hover, QToolButton#dgNewTab:hover {{ background: rgba(255,255,255,0.05); }}
+QPushButton#dgNewTabBottom {{ padding: 0; background: transparent; min-width: 34px; max-width: 34px;
+               min-height: 30px; max-height: 30px; border: 1px solid rgba(255,255,255,0.20); border-top: 0;
+               border-bottom-left-radius: 8px; border-bottom-right-radius: 8px; border-top-left-radius: 0; border-top-right-radius: 0; }}
+QPushButton#dgNewTabBottom:hover {{ background: rgba(255,255,255,0.05); }}
 QTreeView, QTreeWidget, QListView, QListWidget, QTableView, QTableWidget {{
                background: {SOLID}; color: {TEXT}; alternate-background-color: #1A1438; border: 1px solid rgba(255,255,255,0.10);
                border-radius: 8px; gridline-color: rgba(255,255,255,0.08); outline: 0; }}
@@ -433,6 +449,104 @@ def tool_button(icon, tip, text=""):
     return b
 
 
+def new_tab_button(callback=None, tip="New tab", bottom=False):
+    """the + right after the last tab: a small tab of its own (the same in every Digonto program);
+    bottom=True for tabs that hang below their page (Sheets)"""
+    b = QPushButton()
+    b.setObjectName("dgNewTabBottom" if bottom else "dgNewTab")
+    b.setIcon(stroke_icon("M12 4.5v15M4.5 12h15", 20, "#B8A8CF", 2.0))
+    b.setIconSize(QSize(20, 20))
+    b.setToolTip(tip)
+    b.setAccessibleName(tip)
+    b.setCursor(Qt.PointingHandCursor)
+    b.setFocusPolicy(Qt.NoFocus)
+    if callback is not None:
+        b.clicked.connect(callback)
+    return b
+
+
+class CornerClose(QAbstractButton):
+    """the x of a tab, in the tab's top-right corner: the same distance from the top and from the right edge"""
+
+    SIZE = 17                     # the x itself
+    GAP = 6                       # from the tab's top edge and right edge (to the drawn x)
+
+    def __init__(self, callback=None, tip="Close tab"):
+        super().__init__()
+        self.setFixedSize(26, 30)
+        self.setToolTip(tip)
+        self.setAccessibleName(tip)
+        self.setCursor(Qt.PointingHandCursor)
+        self.setFocusPolicy(Qt.NoFocus)
+        self.setAttribute(Qt.WA_Hover, True)
+        if callback is not None:
+            self.clicked.connect(callback)
+
+    def _box(self):
+        """where the x goes, in this button's coordinates"""
+        from PySide6.QtWidgets import QTabBar
+        bar = self.parentWidget()
+        x0 = self.width() - self.SIZE - 2
+        y0 = 2
+        if isinstance(bar, QTabBar):
+            for i in range(bar.count()):
+                if bar.tabButton(i, QTabBar.RightSide) is self:
+                    r = bar.tabRect(i)
+                    top = r.top() + int(bar.property("dg_tab_top") or 8)        # the visible tab starts below its margin
+                    right = r.right() - int(bar.property("dg_tab_right") or 4)
+                    k = self.SIZE * 0.3                       # half the drawn x
+                    gx = right - self.GAP - k - self.SIZE / 2 - 1  # the x itself: GAP from the right edge ...
+                    gy = top + self.GAP + k - self.SIZE / 2 - 1    # ... and the same GAP from the top edge
+                    x0, y0 = gx - self.x(), gy - self.y()
+                    break
+        return QRectF(x0, y0, self.SIZE, self.SIZE)
+
+    def paintEvent(self, _):
+        p = QPainter(self)
+        p.setRenderHint(QPainter.Antialiasing)
+        b = self._box()
+        hover = self.underMouse()
+        if hover:
+            p.setPen(Qt.NoPen)
+            p.setBrush(QColor(ROSE))
+            p.drawEllipse(b)
+        c = QColor("#FFFFFF") if hover else QColor("#B8A8CF")
+        p.setPen(QPen(c, 1.8, Qt.SolidLine, Qt.RoundCap))
+        k = self.SIZE * 0.3
+        cx, cy = b.center().x(), b.center().y()
+        p.drawLine(QPointF(cx - k, cy - k), QPointF(cx + k, cy + k))
+        p.drawLine(QPointF(cx + k, cy - k), QPointF(cx - k, cy + k))
+
+    def hitButton(self, pos):
+        return self._box().adjusted(-3, -3, 3, 3).contains(QPointF(pos))
+
+    def enterEvent(self, e):
+        self.update()
+        super().enterEvent(e)
+
+    def leaveEvent(self, e):
+        self.update()
+        super().leaveEvent(e)
+
+
+class _Snug(QObject):
+    def eventFilter(self, bar, ev):
+        if ev.type() in (QEvent.LayoutRequest, QEvent.Polish, QEvent.Show):
+            w = bar.sizeHint().width()
+            if bar.maximumWidth() != w:
+                bar.setMaximumWidth(w)
+        return False
+
+
+def snug_tabs(bar):
+    """the tab bar is exactly as wide as its tabs, so the + sits right after the last one"""
+    f = _Snug(bar)
+    bar.installEventFilter(f)
+    bar._dg_snug = f
+    bar.setMaximumWidth(bar.sizeHint().width())
+    return bar
+
+
 def gear_button(tip="Settings"):
     b = tool_button(gear_icon(18), tip)
     b.setIconSize(QSize(18, 18))
@@ -570,7 +684,7 @@ class Frame(QObject):
     EDGE = 6
     changed = Signal()
 
-    def __init__(self, win, name, icon=None, place_titlebar=True):
+    def __init__(self, win, name, icon=None, place_titlebar=True, menus_elsewhere=False):
         super().__init__(win)
         self.win = win
         self.blur = False
@@ -579,7 +693,7 @@ class Frame(QObject):
         win.setMouseTracking(True)
         self.titlebar = TitleBar(win, name, icon if icon is not None else win.windowIcon())
         self._mb = None
-        self._place = menu_place()
+        self._place = menu_place(menus_elsewhere)
         if place_titlebar and hasattr(win, "setMenuWidget"):
             self._wrap_mainwindow()
         win.installEventFilter(self)
@@ -607,8 +721,11 @@ class Frame(QObject):
         self._body = v
         if old is not None:
             v.addWidget(old, 1)
+        was = getattr(win, "_dg_framing", False)
+        win._dg_framing = True
         win.setCentralWidget(box)
-        # setCentralWidget later (some programs do) must keep the title bar: catch it
+        win._dg_framing = was
+        # setCentralWidget later (some programs do) keeps the title bar: see patch_ui / set_central
         self._box = box
 
     def set_body(self, w):
@@ -631,6 +748,11 @@ class Frame(QObject):
             src.setNativeMenuBar(True)
             self._mb = src
             return
+        if self._place == "frame" and sys.platform.startswith("linux") and not os.environ.get("DIGONTO_MENUS"):
+            src.setNativeMenuBar(True)              # a desktop with a global menu (D-Bus app menu) takes them
+            if src.isNativeMenuBar():
+                self._mb = src
+                return
         src.setNativeMenuBar(False)
         src.hide()
         src.setMaximumHeight(0)
@@ -780,3 +902,290 @@ class Solid(QWidget):
 
     def paintEvent(self, _):
         QPainter(self).fillRect(self.rect(), self.color)
+
+
+# ================================================================================================================
+# The older light look of the Digonto programs -> the dark Dusk look, without rewriting every program:
+# colours in the programs' own style sheets are translated when they are set (light backgrounds -> dusk,
+# dark text -> light text, light lines -> soft white lines). digonto_ui.py calls patch_ui() at its end.
+# ================================================================================================================
+import re as _re
+
+_BG_MAP = {      # light backgrounds -> dark
+    "#FFFFFF": SOLID, "#FFF": SOLID, "WHITE": SOLID,
+    "#F6F2FA": NIGHT, "#F7F4FB": NIGHT, "#FAF7FC": "#1A1438", "#F7F2FB": "#221A47", "#F1EAF8": "#221A47",
+    "#EDE6F4": "#241A4A", "#EBE3F3": "#241A4A", "#E3D7EF": "#2E2456", "#E2D8EE": "#2E2456", "#E9E3F0": "#2E2456",
+    "#F1ECF6": "#1A1438", "#F2EDF7": "#1A1438", "#F3EEF8": FIELD, "#F1ECF7": "#1A1438", "#E7E2EB": "#241A4A",
+    "#FBDCE5": "rgba(255,179,71,0.18)", "#FCE4EA": "rgba(255,179,71,0.18)", "#FCEFF3": "rgba(255,179,71,0.10)",
+    "#F3C2CF": "rgba(232,87,126,0.45)", "#FFFFE8": "#241A4A", "#FFFFF0": "#241A4A", "#FFF4E5": "#3A2A1F",
+    "#DDD3E9": "rgba(255,255,255,0.10)", "#D0C4E1": "rgba(255,255,255,0.14)", "#E8E8E8": "#241A4A",
+    "#ECEFEE": "#1A1438", "#E3E8E5": "#241A4A", "#E2B3C2": "#5A3A66", "#CDBFDD": "rgba(255,255,255,0.20)",
+    "#B49CCB": "rgba(255,255,255,0.32)",
+}
+_FG_MAP = {      # dark text -> light text
+    "#1B1040": TEXT, "#3B2A63": TEXT, "#2A1640": TEXT, "#222222": TEXT, "#000000": TEXT, "#000": TEXT, "BLACK": TEXT,
+    "#5B5278": MUTED, "#65596E": MUTED, "#6E6475": MUTED, "#6B5F86": MUTED, "#6B5C86": MUTED, "#666666": MUTED,
+    "#666": MUTED, "#555": MUTED, "#808080": SOFT, "#888": SOFT, "#8A7FA6": SOFT, "#A79CB8": "#8F7AA8",
+    "#A99FC0": "#7E6F98", "#8C7FA0": SOFT, "#55645C": MUTED, "#5B6B63": MUTED,
+    "#5A2A86": AMBER_LIGHT, "#4A1F6E": AMBER_LIGHT, "#8A2150": AMBER_LIGHT, "#C2395C": "#FF8FA3",
+    "#B00020": "#FF8FA3", "#D93025": "#FF8FA3", "#7C4A03": AMBER_LIGHT,
+}
+_LINE_MAP = {    # light lines -> soft lines
+    "#D0C4E1": "rgba(255,255,255,0.18)", "#DDD3E9": "rgba(255,255,255,0.12)", "#E4DCEE": "rgba(255,255,255,0.12)",
+    "#E7E1F0": "rgba(255,255,255,0.12)", "#EAE3F2": "rgba(255,255,255,0.10)", "#D9D0E6": "rgba(255,255,255,0.16)",
+    "#E5DDEF": "rgba(255,255,255,0.08)", "#F1ECF6": "rgba(255,255,255,0.06)", "#F3D9B1": "rgba(255,179,71,0.4)",
+    "#CEC8D3": "rgba(255,255,255,0.16)", "#EDE6F4": "rgba(255,255,255,0.10)", "#E2D8EE": "rgba(255,255,255,0.12)",
+}
+_HEX = _re.compile(r"#[0-9A-Fa-f]{6}\b|#[0-9A-Fa-f]{3}\b|\bwhite\b|\bblack\b", _re.I)
+_DECL = _re.compile(r"([A-Za-z\-]+)\s*:\s*([^;{}]+)")
+
+
+def _map_value(prop, value):
+    p = prop.lower()
+    if "gradient" in value.lower() and ("#FF6F8E" in value.upper() or "#FF86A1" in value.upper() or "#FF5F82" in value.upper()):
+        return value                                   # the sunset buttons stay as they are
+    if "selection-background" in p:
+        table = _BG_MAP
+    elif "background" in p or p in ("alternate-background-color", "gridline-color"):
+        table = _LINE_MAP if p == "gridline-color" else _BG_MAP
+    elif p.startswith("border") or p == "outline":
+        table = _LINE_MAP
+    elif p in ("color", "selection-color"):
+        table = _FG_MAP
+    else:
+        return value
+
+    def sub(m):
+        key = m.group(0).upper()
+        if key in table:
+            return table[key]
+        return _guess(key, table) or m.group(0)
+    return _HEX.sub(sub, value)
+
+
+def _rgb(hexs):
+    h = hexs.lstrip("#")
+    if len(h) == 3:
+        h = "".join(c * 2 for c in h)
+    try:
+        return tuple(int(h[i:i + 2], 16) / 255 for i in (0, 2, 4))
+    except ValueError:
+        return None
+
+
+def _guess(key, table):
+    """a light colour not in the lists: greyish light backgrounds/lines -> dark, greyish dark text -> light.
+    Strong colours (the sunset, warnings) stay as they are."""
+    if not key.startswith("#"):
+        return None
+    c = _rgb(key)
+    if c is None:
+        return None
+    mx, mn = max(c), min(c)
+    sat = (mx - mn) / mx if mx else 0
+    lum = 0.2126 * c[0] + 0.7152 * c[1] + 0.0722 * c[2]
+    if table is _BG_MAP:
+        if lum > 0.92 and sat < 0.12:
+            return SOLID
+        if lum > 0.78 and sat < 0.25:
+            return "#241A4A"
+    elif table is _LINE_MAP:
+        if lum > 0.7 and sat < 0.3:
+            return "rgba(255,255,255,0.12)"
+    elif table is _FG_MAP:
+        if lum < 0.18 and sat < 0.6:
+            return TEXT
+        if lum < 0.55 and sat < 0.35:
+            return MUTED
+    return None
+
+
+def dark_css(css):
+    """translate the colours of an old light Digonto style sheet to the dark look"""
+    if not css or "/*dg-keep*/" in css:          # a document page (white paper) keeps its colours
+        return css
+
+    def decl(m):
+        return f"{m.group(1)}:{_map_value(m.group(1), m.group(2))}"
+    out = _DECL.sub(decl, css)
+    # the main window itself shows the glass (painted by the frame)
+    return _re.sub(r"((?:QMainWindow|QMenuBar)\s*\{[^}]*?background(?:-color)?\s*:\s*)[^;}]+", r"\1transparent", out)
+
+
+def dark_html(html):
+    """inline style='color:#1B1040' etc. in rich text labels"""
+    if not html or "<" not in html:
+        return html
+    return _re.sub(r"(style\s*=\s*['\"])([^'\"]*)", lambda m: m.group(1) + dark_css(m.group(2)), html)
+
+
+_LIGHT_SET = {"#2A1241", "#1B1040", "#5A2A86", "#3B2A63", "#6B5F86", "#4A1F6E"}
+
+
+def install_dark_styles():
+    """from now on every style sheet a program sets is translated to the dark look"""
+    from PySide6.QtWidgets import QApplication as _QA, QLabel as _QL, QWidget as _QW
+    if getattr(_QW, "_dg_dark", False):
+        return
+    orig_w = _QW.setStyleSheet
+    orig_a = _QA.setStyleSheet
+    orig_l = _QL.setText
+
+    def w_set(self, css):
+        orig_w(self, dark_css(css))
+
+    def a_set(self, css):
+        orig_a(self, THEME_QSS + _close_qss() + _indicator_qss() + dark_css(css or ""))
+
+    def l_set(self, text):
+        orig_l(self, dark_html(text) if isinstance(text, str) and "style" in text else text)
+    _QW.setStyleSheet = w_set
+    _QA.setStyleSheet = a_set
+    _QL.setText = l_set
+    _QW._dg_dark = True
+
+
+def patch_ui(ns):
+    """digonto_ui.py (any of its versions) -> the new look. ns = the globals() of digonto_ui"""
+    from PySide6.QtWidgets import QApplication as _QA, QVBoxLayout as _V, QWidget as _W
+    ns["light_palette"] = dark_palette
+    ns["THEME_QSS"] = THEME_QSS
+    ns["GREEN"] = "#FF8FA3"
+    old_setup = ns.get("setup_app")
+
+    def apply_dark(app):
+        app.setStyle("Fusion")
+        app.setPalette(dark_palette())
+        install_dark_styles()
+        app.setStyleSheet("")
+        # a Python filter on the whole program recurses inside the web engine (Browser): not with QtWebEngine
+        if not hasattr(app, "_dg_combofix") and "PySide6.QtWebEngineCore" not in sys.modules:
+            app._dg_combofix = _ComboFix(app)
+            app._combofix = app._dg_combofix                 # digonto_browser.no_app_filters() finds it here
+            app.installEventFilter(app._dg_combofix)
+    ns["apply_theme"] = apply_dark
+
+    if old_setup is not None and not getattr(old_setup, "_dg", False):
+        import inspect
+        try:
+            takes_theme = "theme" in inspect.signature(old_setup).parameters
+        except (TypeError, ValueError):
+            takes_theme = False
+
+        def setup_app(app, name, slug, icon, *a, **k):
+            k.pop("theme", None)
+            if takes_theme:
+                k["theme"] = False
+            r = old_setup(app, name, slug, icon, *a[1:] if (a and takes_theme) else a, **k)
+            apply_dark(app)
+            return r
+        setup_app._dg = True
+        ns["setup_app"] = setup_app
+
+    # the old dusk header -> our glass title bar (made by wrap_with_header)
+    def make_header(title, subtitle, icon, on_about, right_widget=None, slim=True):
+        h = _W()
+        h._dg = dict(title=title, icon=icon, on_about=on_about, right=right_widget)
+        h.setFixedHeight(0)
+        keep = ns.get("_keep_help")
+        if keep is not None:
+            keep(h, title, on_about)
+        return h
+    ns["make_header"] = make_header
+    ns["_header_toggle"] = lambda *a, **k: None
+
+    def wrap_with_header(window, header, body):
+        info = getattr(header, "_dg", None) or {}
+        central = _W()
+        cl = _V(central)
+        cl.setContentsMargins(0, 0, 0, 0)
+        cl.setSpacing(0)
+        cl.addWidget(header)
+        sc = ns["scrolled"](body) if "scrolled" in ns else body
+        cl.addWidget(sc, 1)
+        window.setCentralWidget(central)            # frames the window (see set_central below)
+        fr = getattr(window, "_dg_frame", None)
+        if fr is None:
+            name = info.get("title") or window.windowTitle() or _QA.applicationDisplayName()
+            window._dg_framing = True
+            fr = Frame(window, name, info.get("icon"))
+            window._dg_framing = False
+            if info.get("right") is not None:
+                fr.titlebar.extra.addWidget(info["right"])
+            window._dg_frame = fr
+        return fr
+    ns["wrap_with_header"] = wrap_with_header
+
+    # programs that put the header into their own layout: the window gets our frame when the header arrives in it
+    from PySide6.QtWidgets import QMainWindow as _MW
+    if not getattr(_MW, "_dg_patched", False):
+        orig_central = _MW.setCentralWidget
+
+        def set_central(self, w):
+            fr0 = getattr(self, "_dg_frame", None)
+            if fr0 is not None and not getattr(self, "_dg_framing", False) and w is not None \
+                    and getattr(fr0, "_box", None) is not None and w is not fr0._box:
+                fr0.set_body(w)                      # a new page under our title bar (the title bar stays)
+                return
+            orig_central(self, w)
+            if getattr(self, "_dg_framing", False) or fr0 is not None or w is None:
+                return
+            if not self.isWindow():
+                return
+            hdr = None
+            for c in [w] + w.findChildren(_W):
+                if getattr(c, "_dg", None) is not None and isinstance(c._dg, dict) and "title" in c._dg:
+                    hdr = c
+                    break
+            if hdr is None:
+                return
+            self._dg_framing = True
+            try:
+                fr = Frame(self, hdr._dg.get("title") or self.windowTitle(), hdr._dg.get("icon"))
+                if hdr._dg.get("right") is not None:
+                    fr.titlebar.extra.addWidget(hdr._dg["right"])
+                self._dg_frame = fr
+            finally:
+                self._dg_framing = False
+        _MW.setCentralWidget = set_central
+        _MW._dg_patched = True
+
+    # line icons: dark ink -> light (on the dark look)
+    old_icon = ns.get("line_icon")
+    if old_icon is not None and not getattr(old_icon, "_dg", False):
+        def line_icon(kind, size=22, color=TEXT, *a, **k):
+            c = color.upper() if isinstance(color, str) else color
+            if kind == "settings":
+                return QIcon(gear_pixmap(size, TEXT))
+            if isinstance(c, str) and c in _LIGHT_SET:
+                color = TEXT
+            return old_icon(kind, size, color, *a, **k)
+        line_icon._dg = True
+        ns["line_icon"] = line_icon
+    for k in ("INK", "ICON_INK"):
+        if k in ns:
+            ns[k] = TEXT
+    ns["SOFT"] = MUTED
+    ns["LINE"] = "#3B2F6B"
+    ns["SHELL_QSS"] = f"""
+QFrame#dgRail {{ background: transparent; border-right: 1px solid rgba(255,255,255,0.10); }}
+QFrame#dgRail QToolButton {{ border: 1px solid transparent; border-radius: 10px; padding: 6px; background: transparent; }}
+QFrame#dgRail QToolButton:hover {{ background: rgba(255,255,255,0.08); }}
+QFrame#dgRail QToolButton:checked {{ background: rgba(255,179,71,0.16); border-color: {AMBER}; }}
+QWidget#dgStart {{ background: {SOLID}; }}
+QWidget#dgStart QLabel {{ background: transparent; }}
+QWidget#dgStart[dropping="true"] {{ background: #221A47; border: 2px dashed {AMBER}; border-radius: 16px; }}
+QLabel#dgSec {{ color: #BBA6CF; font-size: 11px; font-weight: 700; letter-spacing: 1px; }}
+QPushButton#dgRecent {{ border: none; background: transparent; color: {TEXT}; font-size: 13px; padding: 3px 8px; font-weight: 500; }}
+QPushButton#dgRecent:hover {{ color: {AMBER_LIGHT}; text-decoration: underline; }}
+QPushButton#dgPrimary {{ border: none; border-radius: 10px; padding: 9px 18px; color: {INK}; font-weight: 700;
+    background: qlineargradient(x1:0,y1:0,x2:1,y2:0, stop:0 {PINK}, stop:1 {SUN}); }}
+QPushButton#dgPrimary:hover {{ background: qlineargradient(x1:0,y1:0,x2:1,y2:0, stop:0 #FF86A1, stop:1 #FFC273); }}
+QPushButton#dgPrimary:disabled {{ background: #5A3A66; color: #B9A6C9; }}
+QPushButton#dgPlain {{ background: transparent; border: 1px solid rgba(255,255,255,0.18); border-radius: 10px; padding: 9px 18px;
+                       color: {TEXT}; font-weight: 600; }}
+QPushButton#dgPlain:hover {{ background: rgba(255,255,255,0.08); }}
+"""
+    ns["_HELP_CSS"] = (f"<style>h3{{color:{AMBER_LIGHT}; margin:14px 0 4px 0; font-size:14px;}} p{{margin:4px 0;}} li{{margin:3px 0;}} "
+                       f"td{{padding:3px 10px 3px 0; vertical-align:top;}} td.k{{font-weight:600; color:{AMBER_LIGHT}; "
+                       "white-space:nowrap; padding-right:18px;}</style>")

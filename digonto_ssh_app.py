@@ -7,11 +7,11 @@ import sys
 HERE = os.path.dirname(os.path.abspath(__file__))
 sys.path.insert(0, HERE)
 
-from PySide6.QtCore import QEvent, QPoint, QRectF, QSettings, QSize, QThread, Qt, QTimer, Signal
+from PySide6.QtCore import QEvent, QPoint, QRectF, QSettings, QThread, Qt, QTimer, Signal
 from PySide6.QtGui import QColor, QKeySequence, QPainter, QPen, QPixmap, QShortcut
 from PySide6.QtWidgets import (QApplication, QCheckBox, QComboBox, QKeySequenceEdit, QDialog, QFileDialog, QFormLayout, QHBoxLayout,
                                QInputDialog, QLabel, QLineEdit, QMainWindow, QMenu, QMessageBox, QPlainTextEdit, QPushButton,
-                               QSizePolicy, QSpinBox, QSplitter, QStackedWidget, QTabBar, QTabWidget, QTreeWidget, QTreeWidgetItem, QVBoxLayout,
+                               QSpinBox, QSplitter, QStackedWidget, QTabBar, QTabWidget, QTreeWidget, QTreeWidgetItem, QVBoxLayout,
                                QWidget, QWidgetAction)
 
 import digonto_frame as fr
@@ -1227,34 +1227,20 @@ class Main(QMainWindow):
         self.bar.setObjectName("dgTerms")
         self.bar.setDrawBase(False)
         self.bar.setExpanding(False)
-        self.bar.setTabsClosable(True)
+        self.bar.setTabsClosable(False)             # our own x in the tab's top-right corner (CornerClose)
         self.bar.setMovable(True)
         self.bar.setElideMode(Qt.ElideMiddle)
         self.bar.setFocusPolicy(Qt.NoFocus)
-        self.bar.setSizePolicy(QSizePolicy.Maximum, QSizePolicy.Fixed)
+        fr.snug_tabs(self.bar)
         self.bar.setStyleSheet(
-            "QTabBar#dgTerms::tab { margin-top: 10px; margin-right: 4px; padding: 6px 12px; min-width: 60px; max-width: 220px;"
+            "QTabBar#dgTerms::tab { margin-top: 10px; margin-right: 4px; padding: 1px 2px 1px 12px; min-width: 60px; max-width: 220px;"
             " border: 1px solid rgba(255,255,255,0.20); border-bottom: 0;"
             " border-top-left-radius: 8px; border-top-right-radius: 8px; }"
             "QTabBar#dgTerms::tab:selected { background: #000000; color: #F3EAF7; border-color: rgba(255,255,255,0.26); }")
         self.bar.currentChanged.connect(self._tab_changed)
         self.bar.tabCloseRequested.connect(self.close_tab)
         th.addWidget(self.bar, 0, Qt.AlignBottom)
-        self.plus = QPushButton()                   # a tab of its own: the tabs' height and shape, + as big as their x
-        self.plus.setIcon(fr.stroke_icon("M12 6v12M6 12h12", 14, "#A897C0", 2.6))
-        self.plus.setIconSize(QSize(14, 14))
-        self.plus.setToolTip("New tab: local terminal or connect to a server")
-        self.plus.setAccessibleName("New tab")
-        self.plus.setCursor(Qt.PointingHandCursor)
-        self.plus.setFocusPolicy(Qt.NoFocus)
-        self.plus.setStyleSheet("QPushButton { padding: 0; min-width: 34px; max-width: 34px;"
-                                "min-height: 33px; max-height: 33px; background: transparent;"
-                                "border: 1px solid rgba(255,255,255,0.20); border-bottom: 0;"
-                                "border-top-left-radius: 8px; border-top-right-radius: 8px;"
-                                "border-bottom-left-radius: 0; border-bottom-right-radius: 0; }"
-                                "QPushButton:hover { background: rgba(255,255,255,0.05); }"
-                                "QPushButton:pressed { background: rgba(255,255,255,0.10); }")
-        self.plus.clicked.connect(self.plus_menu)
+        self.plus = fr.new_tab_button(self.plus_menu, "New tab: local terminal or connect to a server")
         th.addWidget(self.plus, 0, Qt.AlignBottom)
         th.addSpacing(0)
         th.addStretch(1)
@@ -1279,7 +1265,7 @@ class Main(QMainWindow):
         bh.addWidget(right, 1)
         self.body = body
         self.setCentralWidget(body)
-        self.frame = fr.Frame(self, APP_NAME, self.icon)
+        self.frame = fr.Frame(self, APP_NAME, self.icon, menus_elsewhere=True)   # all commands are in the gear too
         self._menus()
         self._shortcuts()
 
@@ -1461,6 +1447,7 @@ class Main(QMainWindow):
         self.pages.addWidget(w)
         i = self.bar.addTab(title)
         self.bar.setTabData(i, w)
+        self.bar.setTabButton(i, QTabBar.RightSide, fr.CornerClose(lambda _=False, w=w: self.close_tab(self._index_of(w))))
         self.bar.setTabToolTip(i, title)
         w.changed.connect(lambda w=w: self._tab_updated(w))
         self.bar.setCurrentIndex(i)

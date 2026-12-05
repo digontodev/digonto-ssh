@@ -1,6 +1,6 @@
 """Build standalone Digonto packages (no Python, no internet needed by the user).
 
-    python build.py --root .. --apps digonto-qr                  one program  -> Digonto QR (.deb / .dmg / .exe)
+    python build.py --root .. --apps digonto-ssh                 one program  -> Digonto SSH (.deb / .dmg / .exe)
     python build.py --root .. --apps all --package digonto-studio  Studio with every program in it
 
 Run it on the system you build for (GitHub Actions does Linux, macOS and Windows).
@@ -26,7 +26,7 @@ HOMEPAGE = "https://digonto.dev"
 # apt packages every Qt program needs on Debian / Ubuntu (the libraries themselves are inside the package)
 DEB_BASE = ["libxcb-cursor0", "libxkbcommon-x11-0", "libxcb-icccm4", "libxcb-image0", "libxcb-keysyms1",
             "libxcb-randr0", "libxcb-render-util0", "libxcb-shape0", "libxcb-xinerama0", "libegl1", "libgl1",
-            "libfontconfig1", "libdbus-1-3"]
+            "libfontconfig1", "libdbus-1-3", "libglib2.0-0t64 | libglib2.0-0"]
 
 
 def load_apps(root):
@@ -169,6 +169,12 @@ def build_deb(apps, slugs, pkg, frozen, outdir):
     shutil.rmtree(root, ignore_errors=True)
     opt = os.path.join(root, "opt", "digonto", pkg)
     shutil.copytree(frozen, opt, symlinks=True)
+    # use the system's GLib, not the build computer's: the system's GIO modules (gvfs) need the GLib they were made
+    # for ("undefined symbol: g_variant_builder_init_static" on Debian 13 with an older bundled GLib)
+    for dp, _d, fs in os.walk(opt):
+        for fn in fs:
+            if fn.split(".so")[0] in ("libglib-2.0", "libgio-2.0", "libgobject-2.0", "libgmodule-2.0", "libgthread-2.0"):
+                os.remove(os.path.join(dp, fn))
     exe = f"/opt/digonto/{pkg}/{pkg}"
     os.makedirs(os.path.join(root, "usr", "bin"))
     mimes = []
@@ -189,7 +195,7 @@ def build_deb(apps, slugs, pkg, frozen, outdir):
                 Type=Application
                 Name={a['name']}
                 Comment={a.get('comment', '')}
-                Exec=/usr/bin/{s} %F
+                Exec=/usr/bin/{s} {'%U' if a.get('urls') else '%F'}
                 Icon={s}
                 Terminal=false
                 Categories={a.get('categories', 'Utility;')}
