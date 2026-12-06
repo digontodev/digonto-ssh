@@ -1828,11 +1828,6 @@ class Main(QMainWindow):
             m.addAction("Work as guest", lambda: self.set_mode("guest"))
         if self.vault is not None:
             m.addAction("Account ...", lambda: self.account_menu(self.gear))
-        if self.frame._place == "topbar":          # Digonto OS: the program's own menus live here too
-            m.addSeparator()
-            for a in self.menuBar().actions():
-                if a.menu() is not None:
-                    m.addMenu(a.menu())
         m.addSeparator()
         m.addAction("About Digonto SSH", self.about)
         m.exec(self.gear.mapToGlobal(self.gear.rect().bottomRight()) - QPoint(m.sizeHint().width(), 0))
