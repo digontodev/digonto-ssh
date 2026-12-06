@@ -10,8 +10,8 @@ FONT_DIR = os.path.join(os.path.dirname(os.path.dirname(os.path.abspath(__file__
 BUNDLED_FILES = ["JetBrainsMono.ttf", "FiraCode.ttf", "SourceCodePro.ttf", "RobotoMono.ttf", "UbuntuMono-Regular.ttf",
                  "IBMPlexMono-Regular.ttf", "SpaceMono-Regular.ttf", "Cousine-Regular.ttf"]
 SYSTEM_DEFAULTS = ["Cascadia Mono", "Menlo", "Consolas", "DejaVu Sans Mono", "Ubuntu Mono", "Liberation Mono", "Courier New"]
-DEFAULT_PROFILE = "Digonto Green"
-DEFAULT_SIZE = 16
+DEFAULT_PROFILE = "Digonto"          # white text (Razaur 2026-12-06); the green one is still in the list
+DEFAULT_SIZE = 13          # like the prototype
 
 _bundled = []          # family names that were loaded from FONT_DIR
 
@@ -62,6 +62,9 @@ _STD = ["#000000", "#cd0000", "#00cd00", "#cdcd00", "#0000ee", "#cd00cd", "#00cd
         "#7f7f7f", "#ff0000", "#00ff00", "#ffff00", "#5c5cff", "#ff00ff", "#00ffff", "#ffffff"]
 
 PROFILES = {
+    "Digonto": _p("#000000", "#FFFFFF", "#FFFFFF",
+                  ["#000000", "#C80000", "#00B800", "#C8C800", "#4A4AFF", "#C800C8", "#00B8C8", "#BFBFBF",
+                   "#666666", "#FF3030", "#00E600", "#F0F000", "#6A6AFF", "#F030F0", "#00F0F0", "#FFFFFF"]),
     "Digonto Green": _p("#000000", "#28FE14", "#3CC82D",
                         ["#000000", "#C80000", "#00B800", "#C8C800", "#4A4AFF", "#C800C8", "#00B8C8", "#BFBFBF",
                          "#666666", "#FF3030", "#00E600", "#F0F000", "#6A6AFF", "#F030F0", "#00F0F0", "#FFFFFF"]),

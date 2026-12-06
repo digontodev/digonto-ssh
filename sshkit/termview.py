@@ -134,15 +134,18 @@ class TermView(QWidget):
             self._timer.start()
 
     # ---- size
+    PAD_X, PAD_Y = 14, 12         # space around the text, like the prototype
+
     def resizeEvent(self, e):
-        cols, rows = max(2, self.width() // self.cw), max(2, self.height() // self.ch)
+        cols, rows = self.sizes()
         if (cols, rows) != (self.screen.cols, self.screen.rows):
             self.screen.resize(cols, rows)
             self.session.resize(cols, rows)
         super().resizeEvent(e)
 
     def sizes(self):
-        return max(2, self.width() // self.cw), max(2, self.height() // self.ch)
+        return (max(2, (self.width() - 2 * self.PAD_X) // self.cw),
+                max(2, (self.height() - 2 * self.PAD_Y) // self.ch))
 
     def zoom(self, d):
         self.pt = min(32, max(7, self.pt + d))
@@ -160,6 +163,7 @@ class TermView(QWidget):
     def paintEvent(self, _):
         p = QPainter(self)
         p.fillRect(self.rect(), BG)
+        p.translate(self.PAD_X, self.PAD_Y)
         al, first = self._lines()
         sc = self.screen
         sel = self._sel_norm()
@@ -233,8 +237,8 @@ class TermView(QWidget):
     # ---- selection / clipboard
     def _cell(self, pos):
         al, first = self._lines()
-        c = min(self.screen.cols - 1, max(0, pos.x() // self.cw))
-        r = min(self.screen.rows - 1, max(0, pos.y() // self.ch))
+        c = min(self.screen.cols - 1, max(0, (pos.x() - self.PAD_X) // self.cw))
+        r = min(self.screen.rows - 1, max(0, (pos.y() - self.PAD_Y) // self.ch))
         return first + r, c
 
     def _sel_norm(self):
@@ -277,8 +281,8 @@ class TermView(QWidget):
 
     def _report(self, e, btn, press=True, motion=False):
         pt = e.position().toPoint()
-        c = min(self.screen.cols - 1, max(0, pt.x() // self.cw)) + 1
-        r = min(self.screen.rows - 1, max(0, pt.y() // self.ch)) + 1
+        c = min(self.screen.cols - 1, max(0, (pt.x() - self.PAD_X) // self.cw)) + 1
+        r = min(self.screen.rows - 1, max(0, (pt.y() - self.PAD_Y) // self.ch)) + 1
         m = e.modifiers()
         code = btn + (4 if m & Qt.ShiftModifier else 0) + (8 if m & Qt.AltModifier else 0) + (16 if m & Qt.ControlModifier else 0)
         if motion:

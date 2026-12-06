@@ -7,9 +7,9 @@ import sys
 HERE = os.path.dirname(os.path.abspath(__file__))
 sys.path.insert(0, HERE)
 
-from PySide6.QtCore import QEvent, QPoint, QRectF, QSettings, QThread, Qt, QTimer, Signal
-from PySide6.QtGui import QColor, QKeySequence, QPainter, QPen, QPixmap, QShortcut
-from PySide6.QtWidgets import (QApplication, QCheckBox, QComboBox, QKeySequenceEdit, QDialog, QFileDialog, QFormLayout, QHBoxLayout,
+from PySide6.QtCore import QEvent, QPoint, QRectF, QSettings, QSize, QThread, Qt, QTimer, Signal
+from PySide6.QtGui import QIcon, QColor, QKeySequence, QPainter, QPen, QPixmap, QShortcut
+from PySide6.QtWidgets import (QApplication, QCheckBox, QComboBox, QHeaderView, QKeySequenceEdit, QDialog, QFileDialog, QFormLayout, QHBoxLayout,
                                QInputDialog, QLabel, QLineEdit, QMainWindow, QMenu, QMessageBox, QPlainTextEdit, QPushButton,
                                QSpinBox, QSplitter, QStackedWidget, QTabBar, QTabWidget, QTreeWidget, QTreeWidgetItem, QVBoxLayout,
                                QWidget, QWidgetAction)
@@ -168,6 +168,23 @@ def make_store(cfg, email, ask_trust, asker=None):
     return CachedStore(sf, cache)
 
 
+def _above(label, w):
+    """a field with its label above it (prototype look)"""
+    box = QWidget()
+    v = QVBoxLayout(box)
+    v.setContentsMargins(0, 0, 0, 0)
+    v.setSpacing(5)
+    lab = QLabel(label)
+    lab.setStyleSheet("font-size:12.5px; font-weight:600;")
+    v.addWidget(lab)
+    if isinstance(w, QWidget):
+        w.setMinimumHeight(36)
+        v.addWidget(w)
+    else:
+        v.addLayout(w)
+    return box
+
+
 class LoginPanel(fr.Solid):
     """sign in to the vault, inside the main window (no separate window any more)"""
     signed_in = Signal(object)
@@ -205,39 +222,55 @@ class LoginPanel(fr.Solid):
         self.note.setWordWrap(True)
         self.note.setVisible(bool(note))
         v.addWidget(self.note)
-        f = QFormLayout()
         self.email = QLineEdit(s.value("email", ""))
+        self.email.setPlaceholderText("you@example.com")
         self.pw = QLineEdit()
         self.pw.setEchoMode(QLineEdit.Password)
-        f.addRow("E-mail", self.email)
-        f.addRow("Vault password", self.pw)
+        v.addWidget(_above("E-mail", self.email))
+        v.addWidget(_above("Vault password", self.pw))
         saved = load_vault_login()
-        self.keep_pw = QCheckBox("Remember my vault password on this computer (sign in automatically)")
+        self.keep_pw = QCheckBox("Remember my vault password on this computer")
+        self.keep_pw.setToolTip("Signs in automatically next time")
         self.keep_pw.setChecked(bool(saved.get("password")))
         if saved.get("password"):
             self.pw.setText(saved["password"])
             if saved.get("email") and not self.email.text():
                 self.email.setText(saved["email"])
-        f.addRow(self.keep_pw)
         self.mode = QComboBox()
         self.mode.addItem("My VPN / own server (over SSH)", "server")
         self.mode.addItem("My SyncDrive folder", "syncdrive")
         self.mode.addItem("Another folder (Dropbox ...)", "folder")
         saved_mode = s.value("mode", "server")
         self.mode.setCurrentIndex({"server": 0, "syncdrive": 1, "folder": 2}.get(saved_mode, 0))
-        f.addRow("Vault location", self.mode)
-        v.addLayout(f)
+        v.addWidget(_above("Vault location", self.mode))
 
         # ---- own server: connect once, stays connected until Disconnect
         self.srv_box = QWidget()
         sv = QVBoxLayout(self.srv_box)
         sv.setContentsMargins(0, 0, 0, 0)
+        from PySide6.QtWidgets import QFrame
+        st = QFrame()                       # "● Connected to 10.8.0.1 · folder digonto-sync      Change"
+        st.setObjectName("dgStatus")
+        st.setStyleSheet("#dgStatus { border:1px solid rgba(255,255,255,0.14); border-radius:8px; }")
+        sh = QHBoxLayout(st)
+        sh.setContentsMargins(12, 8, 12, 8)
         self.status = QLabel("")
         self.status.setWordWrap(True)
-        sv.addWidget(self.status)
+        self.status.setStyleSheet("font-size:12.5px;")
+        sh.addWidget(self.status, 1)
+        self.b_change = QPushButton("Change")
+        self.b_change.setFlat(True)
+        self.b_change.setCursor(Qt.PointingHandCursor)
+        self.b_change.setStyleSheet("/*dg-keep*/ QPushButton { border:none; background:transparent; color:#FFB347;"
+                                    " text-decoration:underline; padding:0 2px; font-size:12.5px; }")
+        self.b_change.clicked.connect(self.change_server)
+        sh.addWidget(self.b_change)
+        self._changing = False
+        sv.addWidget(st)
         self.srv_fields = QWidget()
-        sf = QFormLayout(self.srv_fields)
-        sf.setContentsMargins(0, 0, 0, 0)
+        sf = QVBoxLayout(self.srv_fields)
+        sf.setContentsMargins(0, 4, 0, 0)
+        sf.setSpacing(10)
         self.host = QLineEdit(s.value("host", ""))
         self.host.setPlaceholderText("VPN address or IP of your server, e.g. 10.8.0.1")
         self.port = QSpinBox()
@@ -253,12 +286,23 @@ class LoginPanel(fr.Solid):
         self.rdir.setPlaceholderText("folder that is created on the server")
         self.remember = QCheckBox("Stay connected on this computer (until I press Disconnect)")
         self.remember.setChecked(True)
-        for lab, w in (("Server (IP / name)", self.host), ("Port", self.port), ("User", self.user), ("Password", self.srv_pw),
-                       ("Key file", self.key_file), ("Folder on server", self.rdir)):
-            sf.addRow(lab, w)
-        sf.addRow(self.remember)
+        r1 = QHBoxLayout()
+        r1.addWidget(_above("Server (IP / name)", self.host), 3)
+        r1.addWidget(_above("Port", self.port), 1)
+        sf.addLayout(r1)
+        r2 = QHBoxLayout()
+        r2.addWidget(_above("User", self.user), 1)
+        r2.addWidget(_above("Password", self.srv_pw), 1)
+        sf.addLayout(r2)
+        r3 = QHBoxLayout()
+        r3.addWidget(_above("Key file", self.key_file), 1)
+        r3.addWidget(_above("Folder on server", self.rdir), 1)
+        sf.addLayout(r3)
+        sf.addWidget(self.remember)
         sv.addWidget(self.srv_fields)
-        hb = QHBoxLayout()
+        self.srv_btns = QWidget()
+        hb = QHBoxLayout(self.srv_btns)
+        hb.setContentsMargins(0, 0, 0, 0)
         self.b_connect = QPushButton("Connect")
         self.b_connect.clicked.connect(self.do_connect)
         self.b_disconnect = QPushButton("Disconnect")
@@ -266,7 +310,7 @@ class LoginPanel(fr.Solid):
         hb.addWidget(self.b_connect)
         hb.addWidget(self.b_disconnect)
         hb.addStretch()
-        sv.addLayout(hb)
+        sv.addWidget(self.srv_btns)
         v.addWidget(self.srv_box)
 
         # ---- folder modes
@@ -278,29 +322,30 @@ class LoginPanel(fr.Solid):
         r.addWidget(b)
         self.folder_w = QWidget()
         self.folder_w.setLayout(r)
-        ff = QFormLayout()
-        ff.addRow("Folder", self.folder_w)
-        self.folder_form = QWidget()
-        self.folder_form.setLayout(ff)
+        self.folder_form = _above("Folder", self.folder_w)
         v.addWidget(self.folder_form)
+        v.addWidget(self.keep_pw)
 
         self.err = QLabel("")
         self.err.setStyleSheet(f"color:{ERR}")
         self.err.setWordWrap(True)
         v.addWidget(self.err)
         h = QHBoxLayout()
+        h.setSpacing(10)
         self.b_reg = QPushButton("Create account")
+        self.b_reg.setMinimumHeight(40)
         self.b_reg.clicked.connect(lambda: self.go(True))
         self.b_in = QPushButton("Sign in")
         fr.primary(self.b_in)
+        self.b_in.setMinimumHeight(40)
         self.b_in.clicked.connect(lambda: self.go(False))
-        h.addWidget(self.b_reg)
-        h.addStretch()
-        h.addWidget(self.b_in)
+        h.addWidget(self.b_in, 2)                # like the prototype: Sign in (sunset) wide, Create account beside it
+        h.addWidget(self.b_reg, 1)
         v.addLayout(h)
-        foot = QLabel("<small style='color:#9F8BB5'>The vault password cannot be reset: it is the key that encrypts your logins. The server only ever "
-                      "stores encrypted data, and a copy stays on this computer, so a reinstalled server just gets it back. "
-                      "A kept server login is stored on this computer only, in a file that only your user can read.</small>")
+        foot = QLabel("<small style='color:#9F8BB5'>The vault password cannot be reset: it is the key that encrypts your logins.</small>")
+        foot.setToolTip("The server only ever stores encrypted data, and a copy stays on this computer, so a reinstalled "
+                        "server just gets it back. A kept server login is stored on this computer only, in a file that "
+                        "only your user can read.")
         foot.setWordWrap(True)
         v.addWidget(foot)
         self.mode.currentIndexChanged.connect(self.toggle)
@@ -321,14 +366,24 @@ class LoginPanel(fr.Solid):
         return dict(host=self.host.text().strip(), port=self.port.value(), user=self.user.text().strip(), srv_pw=pw,
                     key_file=self.key_file.text().strip(), key_pass="", rdir=self.rdir.text().strip() or "digonto-sync")
 
+    def change_server(self):
+        self._changing = not self._changing
+        self.show_state(Link.connected())
+
     def show_state(self, connected, text=None, error=False):
-        self.srv_fields.setVisible(not connected)
+        if not connected:
+            self._changing = False
+        open_ = (not connected) or self._changing
+        self.srv_fields.setVisible(open_)
+        self.srv_btns.setVisible(open_)
+        self.b_change.setVisible(connected)
+        self.b_change.setText("Done" if self._changing else "Change")
         self.b_connect.setEnabled(not connected)
         self.b_disconnect.setEnabled(connected)
         if connected:
             c = Link.cfg or self.server_cfg()
-            self.status.setText(f"<b style='color:#3CC82D'>&#9679; Connected</b> to {c['user']}@{c['host']}"
-                                f" &nbsp; (folder <tt>{c['rdir']}</tt> is ready on the server)")
+            self.status.setText(f"<span style='color:#3BD16F'>&#9679;</span>&nbsp; Connected to {c['host']}"
+                                f" · folder {c['rdir']}")
         else:
             col = ERR if error else "#C9B6DA"
             self.status.setText(text or f"<b style='color:{col}'>&#9675; Not connected</b>: enter your server and press Connect.")
@@ -990,7 +1045,20 @@ class ServersPanel(fr.GlassPanel):
         lv.addWidget(self.search)
         self.tree = QTreeWidget()
         self.tree.setHeaderHidden(True)
-        self.tree.setStyleSheet("QTreeWidget { background: transparent; border: 0; }")
+        self.tree.setColumnCount(2)                 # name | IP (right), like the prototype
+        self.tree.setRootIsDecorated(False)
+        self.tree.setIndentation(0)
+        self.tree.setItemsExpandable(False)
+        self.tree.header().setStretchLastSection(False)
+        self.tree.header().setSectionResizeMode(0, QHeaderView.Stretch)
+        self.tree.header().setSectionResizeMode(1, QHeaderView.ResizeToContents)
+        self.tree.setIconSize(QSize(14, 14))
+        self.tree.setStyleSheet("/*dg-keep*/ QTreeWidget { background: transparent; border: 0; outline: 0; font-size: 13px; }"
+                                " QTreeWidget::item { padding: 7px 4px; color: #F3EAF7; }"
+                                " QTreeWidget::item:selected { background: rgba(255,179,71,0.16); color: #FFD08A; }"
+                                " QTreeWidget::item:hover:!selected { background: rgba(255,255,255,0.06); }"
+                                " QTreeWidget::item:selected:first { border-top-left-radius: 8px; border-bottom-left-radius: 8px; }"
+                                " QTreeWidget::item:selected:last { border-top-right-radius: 8px; border-bottom-right-radius: 8px; }")
         self.tree.itemDoubleClicked.connect(lambda it, _c: win.connect_item(it))
         self.tree.setContextMenuPolicy(Qt.CustomContextMenu)
         self.tree.customContextMenuRequested.connect(self.context)
@@ -1225,6 +1293,7 @@ class Main(QMainWindow):
         th.setSpacing(0)                            # the + sits right after the last tab, like one more tab
         self.bar = QTabBar()
         self.bar.setObjectName("dgTerms")
+        self.bar.setProperty("dg_tab_top", 10)      # the tabs start 10 px down (margin-top): the x keeps its gap
         self.bar.setDrawBase(False)
         self.bar.setExpanding(False)
         self.bar.setTabsClosable(False)             # our own x in the tab's top-right corner (CornerClose)
@@ -1449,6 +1518,7 @@ class Main(QMainWindow):
         self.bar.setTabData(i, w)
         self.bar.setTabButton(i, QTabBar.RightSide, fr.CornerClose(lambda _=False, w=w: self.close_tab(self._index_of(w))))
         self.bar.setTabToolTip(i, title)
+        self.bar.setTabIcon(i, self._tab_icon(w))
         w.changed.connect(lambda w=w: self._tab_updated(w))
         self.bar.setCurrentIndex(i)
         self.pages.setCurrentWidget(w)
@@ -1462,10 +1532,32 @@ class Main(QMainWindow):
                 return i
         return -1
 
+    def _tab_icon(self, w):
+        """like the prototype: >_ for a local terminal, a green dot for a connected server (grey when not)"""
+        if isinstance(w, LocalTab):
+            return fr.stroke_icon("M5 8l4 4-4 4M12 17h7", 14, fr.AMBER, 2.0)
+        on = w.connected_now() if hasattr(w, "connected_now") else False
+        pm = QPixmap(28, 28)
+        pm.fill(Qt.transparent)
+        p = QPainter(pm)
+        p.setRenderHint(QPainter.Antialiasing)
+        p.setPen(Qt.NoPen)
+        p.setBrush(QColor("#3BD16F" if on else "#7E6F96"))
+        p.drawEllipse(9, 9, 10, 10)
+        p.end()
+        pm.setDevicePixelRatio(2)
+        return QIcon(pm)
+
     def _tab_updated(self, w):
         i = self._index_of(w)
         if i >= 0:
             self.bar.setTabText(i, w.title())
+            self.bar.setTabIcon(i, self._tab_icon(w))
+        if isinstance(w, SessionTab) and self.vault is not None:
+            on = w.connected_now()
+            if getattr(w, "_dg_live", None) != on:       # only when the connection state changes
+                w._dg_live = on
+                self.fill()
         if w is self.current_tab():
             self._update_buttons()
 
@@ -1592,6 +1684,11 @@ class Main(QMainWindow):
         q = self.servers.search.text().strip().lower()
         tree.clear()
         groups = {}
+        live = set()                                  # servers with a connected tab: green dot
+        for i in range(self.bar.count()):
+            t = self.bar.tabData(i)
+            if isinstance(t, SessionTab) and t.connected_now():
+                live.add(t.host.get("id"))
         for h in self.vault.hosts():
             if q and q not in (h["name"] + h["host"] + h["group"] + h["user"]).lower():
                 continue
@@ -1607,10 +1704,16 @@ class Main(QMainWindow):
                     groups[g].setFont(0, f)
                     groups[g].setForeground(0, QColor("#BBA6CF"))
                     tree.addTopLevelItem(groups[g])
+                    groups[g].setFirstColumnSpanned(True)
                 parent = groups[g]
-            it = QTreeWidgetItem([h["name"]])
+            it = QTreeWidgetItem([h["name"], h["host"]])
             it.setToolTip(0, f"{h['user']}@{h['host']}:{h['port']}" if h["user"] else f"{h['host']}:{h['port']}")
-            it.setIcon(0, fr.stroke_icon(fr.GLYPH["server"], 16, fr.AMBER))
+            it.setIcon(0, self._dot(h["id"] in live))
+            it.setTextAlignment(1, Qt.AlignRight | Qt.AlignVCenter)
+            it.setForeground(1, QColor("#BBA6CF"))
+            f1 = it.font(1)
+            f1.setPointSizeF(f1.pointSizeF() * 0.85)
+            it.setFont(1, f1)
             it.setData(0, Qt.UserRole, h["id"])
             parent.addChild(it)
         tree.expandAll()
@@ -1621,9 +1724,22 @@ class Main(QMainWindow):
         n = len(self.vault.data["hosts"])
         self.servers.avatar.setText((self.vault.email[:1] or "?").upper())
         who = self.vault.email or "Signed in"
-        self.servers.who.setText(self.servers.who.fontMetrics().elidedText(who, Qt.ElideMiddle, 150))
-        self.servers.who.setToolTip(f"Vault: {self.vault.path}")
-        self.servers.sync.setText(f"{n} server{'s' if n != 1 else ''} · synced")
+        self.servers.who.setText("Signed in")
+        self.servers.who.setToolTip(f"{who}\nVault: {self.vault.path}")
+        self.servers.sync.setText("Vault synced")
+        self.servers.sync.setToolTip(f"{n} server{'s' if n != 1 else ''} in the vault")
+
+    def _dot(self, on):
+        pm = QPixmap(28, 28)
+        pm.fill(Qt.transparent)
+        p = QPainter(pm)
+        p.setRenderHint(QPainter.Antialiasing)
+        p.setPen(Qt.NoPen)
+        p.setBrush(QColor("#3BD16F" if on else "#7E6F96"))
+        p.drawEllipse(8, 8, 12, 12)
+        p.end()
+        pm.setDevicePixelRatio(2)
+        return QIcon(pm)
 
     def current(self, item=None):
         if self.vault is None:
@@ -1758,9 +1874,8 @@ class Main(QMainWindow):
             QMessageBox.information(self, APP_NAME, self.vault.path)
 
     def about(self):
-        QMessageBox.about(
-            self, f"About {APP_NAME}",
-            f"<h3>{APP_NAME} {__version__}</h3>"
+        fr.about_window(
+            self, APP_NAME, __version__,
             "<p>SSH terminal, SFTP files and the terminal of this computer - for Digonto OS, Ubuntu, Debian, macOS and Windows.</p>"
             "<p><b>Guest mode:</b> a plain terminal and quick connections to any address. Nothing is saved; server "
             "fingerprints are kept only until the program closes.</p>"
@@ -1768,7 +1883,7 @@ class Main(QMainWindow):
             "password with scrypt) in the folder you chose, for example your SyncDrive. The same e-mail, password and folder "
             "on another computer shows the same servers. Nothing is sent to any server of ours.</p>"
             "<p>Built with: Qt for Python (PySide6-Essentials), Paramiko (SSH/SFTP) and cryptography - all locked with SHA-256 hashes.</p>"
-            "<p>Also included: mouse in terminal programs (hold Shift to select text instead), port forwarding (L/R/D) and jump hosts.</p>")
+            "<p>Also included: mouse in terminal programs (hold Shift to select text instead), port forwarding (L/R/D) and jump hosts.</p>", self.icon)
 
     def closeEvent(self, e):
         for i in range(self.bar.count()):
