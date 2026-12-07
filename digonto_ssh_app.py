@@ -387,8 +387,7 @@ class LoginPanel(fr.Solid):
         else:
             col = ERR if error else "#C9B6DA"
             self.status.setText(text or f"<b style='color:{col}'>&#9675; Not connected</b>: enter your server and press Connect.")
-        self.b_in.setEnabled(connected or self.mode.currentData() != "server")
-        self.b_reg.setEnabled(connected or self.mode.currentData() != "server")
+        # Sign in / Create account stay clickable: in server mode they connect first (see go)
 
     def toggle(self):
         m = self.mode.currentData()
@@ -440,10 +439,10 @@ class LoginPanel(fr.Solid):
         cfg = self.server_cfg()
         if not (cfg["host"] and cfg["user"]):
             self.err.setText("Enter the server address and the user.")
-            return
+            return False
         if not cfg["srv_pw"] and not cfg["key_file"]:
             self.err.setText("Enter the server password (or choose a key file).")
-            return
+            return False
         self.err.setText("")
         self.status.setText("<i>Connecting and preparing the folder on the server ...</i>")
         self.setCursor(Qt.WaitCursor)
@@ -453,7 +452,8 @@ class LoginPanel(fr.Solid):
         except Exception as e:  # noqa: BLE001
             self.unsetCursor()
             self.show_state(False, f"<b style='color:#FF8FA3'>&#9675; Not connected</b>: {str(e)[:250]}", True)
-            return
+            self.err.setText("Could not connect to the server: " + str(e)[:200])
+            return False
         self.unsetCursor()
         st = settings()
         st.setValue("mode", "server")
@@ -461,6 +461,7 @@ class LoginPanel(fr.Solid):
             st.setValue(k, cfg[k])
         save_link({"connected": True, "password": cfg["srv_pw"] if self.remember.isChecked() else "", "remember": self.remember.isChecked()})
         self.show_state(True)
+        return True
 
     def do_disconnect(self):
         Link.close()
@@ -493,6 +494,15 @@ class LoginPanel(fr.Solid):
     def go(self, create):
         email, pw = self.email.text().strip(), self.pw.text()
         mode = self.mode.currentData()
+        if not email or not pw:
+            self.err.setText("Enter your e-mail and vault password.")
+            return
+        if mode == "server" and not Link.connected():
+            # connect first, then continue (the buttons used to stay grey until Connect was pressed)
+            if self.check is not None and self.check.isRunning():
+                self.check.wait(15000)
+            if not Link.connected() and not self.do_connect():
+                return
         cfg = dict(mode=mode, folder=self.folder.text().strip(), host=self.host.text().strip(), port=self.port.value(), user=self.user.text().strip(),
                    srv_pw=self.srv_pw.text() or pw, key_file=self.key_file.text().strip(), key_pass="", rdir=self.rdir.text().strip() or "digonto-sync")
         try:
@@ -513,6 +523,7 @@ class LoginPanel(fr.Solid):
             return
         finally:
             self.unsetCursor()
+        self.err.setText("")
         s = settings()
         s.setValue("email", email)
         s.setValue("mode", mode)
@@ -1249,7 +1260,7 @@ class StartChoice(QWidget):
         r = QRectF(self.card.geometry()).adjusted(0.5, 0.5, -0.5, -0.5)
         path = QPainterPath()
         path.addRoundedRect(r, 20, 20)
-        p.fillPath(path, QColor(40, 22, 64, 250))
+        p.fillPath(path, QColor(40, 22, 64))          # fully solid: nothing behind shows through
         p.setPen(QPen(QColor(255, 255, 255, 46), 1))
         p.drawPath(path)
 
@@ -1462,6 +1473,11 @@ class Main(QMainWindow):
     def ask_start(self):
         self.chooser = StartChoice(self.body)
         self.chooser.setGeometry(self.body.rect())
+        # the empty page's text must not show through the card (the glass window is see-through on macOS)
+        from PySide6.QtWidgets import QGraphicsOpacityEffect
+        fx = QGraphicsOpacityEffect(self.right)
+        fx.setOpacity(0.0)
+        self.right.setGraphicsEffect(fx)
         self.chooser.chosen.connect(self.start_chosen)
         self.chooser.show()
         self.chooser.raise_()
@@ -1472,6 +1488,7 @@ class Main(QMainWindow):
         self.chooser.hide()
         self.chooser.deleteLater()
         self.chooser = None
+        self.right.setGraphicsEffect(None)
         self.set_mode(mode)
 
     def resizeEvent(self, e):
