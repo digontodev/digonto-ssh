@@ -1045,6 +1045,7 @@ class ServersPanel(fr.GlassPanel):
         v.setSpacing(8)
         self.tabs = QTabWidget()
         self.tabs.setDocumentMode(True)
+        self.tabs.tabBar().setDrawBase(False)       # no thin white base line beside the tabs (macOS draws one)
         v.addWidget(self.tabs, 1)
         left = QWidget()
         lv = QVBoxLayout(left)
