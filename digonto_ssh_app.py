@@ -11,7 +11,7 @@ from PySide6.QtCore import QEvent, QPoint, QRectF, QSettings, QSize, QThread, Qt
 from PySide6.QtGui import QIcon, QColor, QKeySequence, QPainter, QPen, QPixmap, QShortcut
 from PySide6.QtWidgets import (QApplication, QCheckBox, QComboBox, QHeaderView, QKeySequenceEdit, QDialog, QFileDialog, QFormLayout, QHBoxLayout,
                                QInputDialog, QLabel, QLineEdit, QMainWindow, QMenu, QMessageBox, QPlainTextEdit, QPushButton,
-                               QSpinBox, QSplitter, QStackedWidget, QTabBar, QTabWidget, QTreeWidget, QTreeWidgetItem, QVBoxLayout,
+                               QSpinBox, QStackedWidget, QTabBar, QTabWidget, QTreeWidget, QTreeWidgetItem, QVBoxLayout,
                                QWidget, QWidgetAction)
 
 import digonto_frame as fr
@@ -726,17 +726,18 @@ class SessionTab(QWidget):
         top.addWidget(self.state, 1)
         top.addWidget(self.re)
         v.addWidget(self.bar)
-        self.split = QSplitter()
-        self.split.setChildrenCollapsible(False)
+        # terminal and server files take turns in the same place (the SFTP button switches): the terminal keeps
+        # its full size, so nothing in it gets cut, and the files open inside the window, not beside or on top
+        self.split = QStackedWidget()
         v.addWidget(self.split, 1)
         self.files = None
+        self._files_on = False
         self.files_box = fr.Solid()
         fb = QVBoxLayout(self.files_box)
         fb.setContentsMargins(10, 8, 10, 8)
         self.files_wait = QLabel("Connecting ...")
         self.files_wait.setObjectName("dgMuted")
         fb.addWidget(self.files_wait)
-        self.files_box.setVisible(False)
         self.session = self.term = None
         self.connect_now()
 
@@ -760,8 +761,7 @@ class SessionTab(QWidget):
         self.split.insertWidget(0, self.term)
         if self.split.indexOf(self.files_box) < 0:
             self.split.addWidget(self.files_box)
-        self.split.setStretchFactor(0, 3)
-        self.split.setStretchFactor(1, 2)
+        self.split.setCurrentWidget(self.files_box if self._files_on else self.term)
         self._start("Connecting ...")
 
     def _start(self, text):
@@ -782,15 +782,15 @@ class SessionTab(QWidget):
         return bool(self.session and self.session.alive)
 
     def files_shown(self):
-        return self.files_box.isVisible()
+        return self._files_on
 
     def show_files(self, on):
+        self._files_on = bool(on)
         if on and self.connected_now():
             self.make_files()
-        self.files_box.setVisible(bool(on))
-        if on:
-            w = self.split.width()
-            self.split.setSizes([int(w * 0.55), int(w * 0.45)])
+        self.split.setCurrentWidget(self.files_box if on else self.term)
+        if not on and self.term is not None:
+            self.term.setFocus()
         self.changed.emit()
 
     # ---- the server went away (reboot, power off, network): keep trying every half second until it is back
@@ -850,7 +850,7 @@ class SessionTab(QWidget):
         self.term.setFocus()
         if not self.guest:
             self.win.fill()
-        if self.files_box.isVisible():
+        if self._files_on:
             self.make_files()
         self.changed.emit()
 
