@@ -1,0 +1,33 @@
+# PROJECT NOTES – Digonto SSH
+
+Updated 17 Dec 2026. Context and rules: [CONTEXT.md](CONTEXT.md).
+
+## Status
+- Version in `digonto-app.json`: **1.8.11**
+- Newest published release: **v1.8.11 (2026-12-11)**
+- Builds: Linux amd64 + arm64 (.deb), Windows (.exe), macOS Intel + M chip (.dmg).
+- Shipped in DigontoOS through the apt repo (digonto-os-update).
+
+## Last changes
+- 79cd460 Release 1.8.11: glass rim on windows (4 px, 2 px on small ones), menus and dialogs in our glass
+- 8361a17 Release 1.8.10: no black square around the window, scroll bars 22 px clear of the corners
+- 8d96959 Release 1.8.9: scroll bars clear of the rounded corners
+- f28c850 Release 1.8.8: resize arrow only on the border, blur off by default
+- d8b43e7 Frosted glass on Digonto OS (the top bar blurs behind the window; thinner tint when it does); store screenshot
+
+## Open
+- **Speed (DigontoOS felt slower since 11 Dec):** `_GlassPopups` in `digonto_frame.py` is an app-wide Qt event filter that looks at every event. Change it to react only to `QEvent.Polish` and then put a small filter on each menu/dialog. Keep the look.
+- **Every button must work** – full check of all buttons, menus and dialogs (this is the next job in the apps chat).
+- Store screenshots: 1 in `assets/screenshots/` – add up to 4.
+- Real menus in the DigontoOS top bar (global menu) for this app, like macOS.
+- Show Digonto SSH's own menus in the top bar too (`menubar_setup`: allow place "topbar", try setNativeMenuBar(True)).
+- It is also the OS terminal (`digonto-terminal`, guest mode), used by Explorer's *Open in Terminal*.
+
+## Next steps
+1. Button/menu check and fixes (apps chat), then release with a higher version.
+2. Speed fix of the glass event filter (same change in all 16 apps).
+3. Keep `digonto_ui.py` / `digonto_frame.py` in step with the other apps.
+
+## Where work happens
+Razaur works in 3 chats of the Claude project "Digonto": **DigontoOS and PC**, **apps** (this repo's changes), and one more.
+Project docs: `claude/digonto-apps-handoff.md`, `claude/digonto-next-chat-2026-12-16.md`.
