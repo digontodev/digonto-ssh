@@ -166,8 +166,15 @@ class Session(QObject):
             if self.closing:
                 return
             msg = str(e) or type(e).__name__
+            where = f"{h['host']}:{h.get('port') or 22}"
             if isinstance(e, paramiko.AuthenticationException):
                 msg = "Login failed: wrong user name, password or key."
+            elif isinstance(e, paramiko.ssh_exception.NoValidConnectionsError) or isinstance(e, ConnectionRefusedError):
+                msg = f"Cannot reach {where}: the server is off, the port is wrong or a firewall blocks it."
+            elif isinstance(e, (socket.timeout, TimeoutError)):
+                msg = f"No answer from {where} (timed out). Check the address and your network or VPN."
+            elif isinstance(e, socket.gaierror):
+                msg = f"Unknown server name \"{h['host']}\". Check the spelling or your internet connection."
             self._emit('failed', msg)
 
     def _start_forwards(self):

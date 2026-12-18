@@ -1484,6 +1484,8 @@ class Main(QMainWindow):
         self.chooser.raise_()
 
     def start_chosen(self, mode, remember):
+        if self.chooser is None:                 # a second click (double-click) on the start card: already chosen
+            return
         if remember:
             settings().setValue("start_mode", mode)
         self.chooser.hide()
