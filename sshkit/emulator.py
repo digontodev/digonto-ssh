@@ -14,6 +14,15 @@ LINE_DRAW = {"j": "┘", "k": "┐", "l": "┌", "m": "└", "n": "┼", "q": "�
              "a": "▒", "`": "◆", "f": "°", "g": "±", "o": "⎺", "p": "⎻", "r": "⎼", "s": "⎽", "~": "·", "0": "█", "h": "▒"}
 
 
+class Line(list):
+    """one row of cells; wrapped = the text goes on in the next row (long line broken by the terminal width)"""
+    __slots__ = ("wrapped",)
+
+    def __init__(self, cells=(), wrapped=False):
+        super().__init__(cells)
+        self.wrapped = wrapped
+
+
 def width(ch):
     if ch < " ":
         return 0
@@ -26,6 +35,7 @@ class Screen:
     def __init__(self, cols=80, rows=24, scrollback=5000):
         self.cols, self.rows, self.max_scroll = cols, rows, scrollback
         self.scroll = []
+        self.dropped = 0         # lines removed from the top of the scrollback so far (keeps selections in place)
         self.alt = None
         self.reset()
 
@@ -61,24 +71,27 @@ class Screen:
         return (" ", DEFAULT[0], (pen or self.pen)[1], 0)
 
     def _blank_line(self):
-        return [(" ", -1, -1, 0)] * self.cols
+        return Line([(" ", -1, -1, 0)] * self.cols)
 
     def resize(self, cols, rows):
         cols, rows = max(2, cols), max(2, rows)
         if (cols, rows) == (self.cols, self.rows):
             return
         def fit(ls, keep_cursor):
-            ls = [(l + [(" ", -1, -1, 0)] * (cols - len(l)))[:cols] for l in ls]
+            ls = [Line((list(l) + [(" ", -1, -1, 0)] * (cols - len(l)))[:cols], getattr(l, "wrapped", False)) for l in ls]
             while len(ls) > rows:
                 if len(ls) - 1 > self.cy and self._line_empty(ls[-1]):
                     ls.pop()
                 elif keep_cursor:
                     self.scroll.append(ls.pop(0))
                     self.cy = max(0, self.cy - 1)
+                    if len(self.scroll) > self.max_scroll:
+                        del self.scroll[0]
+                        self.dropped += 1
                 else:
                     ls.pop()
             while len(ls) < rows:
-                ls.append([(" ", -1, -1, 0)] * cols)
+                ls.append(Line([(" ", -1, -1, 0)] * cols))
             return ls
         self.main_lines = fit(self.main_lines, True)
         if self.alt is not None:
@@ -101,7 +114,9 @@ class Screen:
             if self.alt is None and self.top == 0:
                 self.scroll.append(line)
                 if len(self.scroll) > self.max_scroll:
-                    del self.scroll[:len(self.scroll) - self.max_scroll]
+                    extra = len(self.scroll) - self.max_scroll
+                    del self.scroll[:extra]
+                    self.dropped += extra
             self.lines.insert(self.bottom, self._blank_line_pen())
 
     def _scroll_down(self, n=1):
@@ -110,7 +125,7 @@ class Screen:
             self.lines.insert(self.top, self._blank_line_pen())
 
     def _blank_line_pen(self):
-        return [(" ", -1, self.pen[1], 0)] * self.cols
+        return Line([(" ", -1, self.pen[1], 0)] * self.cols)
 
     def _lf(self):
         if self.cy == self.bottom:
@@ -127,11 +142,13 @@ class Screen:
                 self.lines[self.cy][x] = (c[0] + ch, c[1], c[2], c[3])
             return
         if self.wrap_pending and self.autowrap:
+            self.lines[self.cy].wrapped = True
             self.cx = 0
             self._lf()
         self.wrap_pending = False
         if self.cx + w > self.cols:
             if self.autowrap:
+                self.lines[self.cy].wrapped = True
                 self.cx = 0
                 self._lf()
             else:
@@ -216,7 +233,7 @@ class Screen:
             self.state = "n"
         elif st == "h":
             if ch == "8":      # DECALN
-                self.lines[:] = [[("E", -1, -1, 0)] * self.cols for _ in range(self.rows)]
+                self.lines[:] = [Line([("E", -1, -1, 0)] * self.cols) for _ in range(self.rows)]
             self.state = "n"
 
     def _ctrl(self, ch):
@@ -323,6 +340,7 @@ class Screen:
                 for y in range(self.rows):
                     self._erase_line(y, 0, self.cols)
                 if m == 3:
+                    self.dropped += len(self.scroll)
                     self.scroll.clear()
         elif ch == "K":
             m = p[0]
@@ -392,6 +410,8 @@ class Screen:
         row = self.lines[y]
         for x in range(a, min(b, self.cols)):
             row[x] = blank
+        if b >= self.cols:
+            row.wrapped = False
 
     def _mode(self, m, on, private):
         if not private:

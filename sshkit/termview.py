@@ -1,10 +1,10 @@
 """Terminal widget: draws an emulator Screen, sends keys to the SSH session."""
 import sys
 
-from PySide6.QtCore import QPoint, QRect, Qt, QTimer
-from PySide6.QtGui import (QClipboard, QColor, QFont, QFontDatabase, QFontMetricsF, QGuiApplication, QKeySequence,
-                           QPainter)
-from PySide6.QtWidgets import QWidget
+from PySide6.QtCore import QElapsedTimer, QPoint, QRect, Qt, QTimer
+from PySide6.QtGui import (QClipboard, QColor, QCursor, QFont, QFontDatabase, QFontMetricsF, QGuiApplication,
+                           QKeySequence, QPainter)
+from PySide6.QtWidgets import QApplication, QMenu, QScrollBar, QWidget
 
 from . import termtheme
 from .emulator import BOLD, DIM, ITALIC, REVERSE, RGB, STRIKE, UNDER, Screen
@@ -15,6 +15,7 @@ BG, FG, SEL = QColor("#000000"), QColor("#28FE14"), QColor(40, 254, 20, 80)
 CURSOR = QColor(60, 200, 45)
 ANSI = ["#000000", "#C80000", "#00B800", "#C8C800", "#4A4AFF", "#C800C8", "#00B8C8", "#BFBFBF",
         "#666666", "#FF3030", "#00E600", "#F0F000", "#6A6AFF", "#F030F0", "#00F0F0", "#FFFFFF"]
+WORD = set("-_.,/~:@%+=?&#$!*")       # characters that belong to a "word" when double-clicking (paths, URLs, user@host)
 FONTS = ["Cascadia Mono", "Menlo", "Consolas", "DejaVu Sans Mono", "Ubuntu Mono", "Liberation Mono", "Courier New"]
 
 
@@ -68,8 +69,21 @@ class TermView(QWidget):
         self.family = termtheme.family()
         self._metrics()
         self.offset = 0                 # lines scrolled back
-        self.sel = None                 # ((row, col), (row, col)) in absolute line numbers
+        self.sel = None                 # ((row, col), (row, col)): rows index all_lines(), cols are gaps between cells
         self.anchor = None
+        self._unit = "char"             # what a drag extends by: char / word / line (after a double / triple click)
+        self._wacc = 0.0                # wheel / trackpad scrolling that is not a whole line yet
+        self._last_dbl = QElapsedTimer()
+        self._drag = QTimer(self, interval=40, timeout=self._drag_scroll)   # selecting past the top / bottom edge
+        self.bar = QScrollBar(Qt.Vertical, self)
+        self.bar.setCursor(Qt.ArrowCursor)
+        self.bar.setStyleSheet(
+            "QScrollBar:vertical{background:transparent;width:10px;margin:4px 2px 4px 0}"
+            "QScrollBar::handle:vertical{background:rgba(255,255,255,70);border-radius:4px;min-height:28px}"
+            "QScrollBar::handle:vertical:hover{background:rgba(255,255,255,120)}"
+            "QScrollBar::add-line,QScrollBar::sub-line{height:0}QScrollBar::add-page,QScrollBar::sub-page{background:none}")
+        self.bar.valueChanged.connect(self._bar_moved)
+        self.bar.hide()
         self.blink = True
         self._timer = QTimer(self, singleShot=True, interval=15, timeout=self.update)
         self._bt = QTimer(self, interval=530, timeout=self._blink)
@@ -121,15 +135,28 @@ class TermView(QWidget):
 
     # ---- data in
     def on_data(self, data):
+        sc = self.screen
         at_bottom = self.offset == 0
-        before = len(self.screen.scroll)
-        self.screen.feed(data)
-        if self.screen.responses:
-            for r in self.screen.responses:
+        alt_before, drop_before, total_before = sc.alt is not None, sc.dropped, sc.dropped + len(sc.scroll)
+        sc.feed(data)
+        if sc.responses:
+            for r in sc.responses:
                 self.session.send(r)
-            self.screen.responses.clear()
-        if not at_bottom:
-            self.offset += len(self.screen.scroll) - before
+            sc.responses.clear()
+        if (sc.alt is not None) != alt_before:          # vim / less opened or closed: old selection means nothing now
+            self.sel = self.anchor = None
+            self.offset = 0
+        else:
+            gone = sc.dropped - drop_before              # history full: the oldest lines left, keep the selection on its text
+            if gone and (self.sel or self.anchor):
+                mv = lambda pt: (pt[0] - gone, pt[1]) if pt else pt
+                self.anchor = mv(self.anchor)
+                self.sel = (mv(self.sel[0]), mv(self.sel[1])) if self.sel else None
+                if self.sel and min(self.sel)[0] < 0:
+                    self.sel = None
+            if not at_bottom:
+                self.offset = min(len(sc.scroll), self.offset + (sc.dropped + len(sc.scroll)) - total_before)
+        self._sync_bar()
         if not self._timer.isActive():
             self._timer.start()
 
@@ -141,7 +168,34 @@ class TermView(QWidget):
         if (cols, rows) != (self.screen.cols, self.screen.rows):
             self.screen.resize(cols, rows)
             self.session.resize(cols, rows)
+            self.sel = self.anchor = None
+            self.offset = min(self.offset, len(self.screen.scroll))
+        self.bar.setGeometry(self.width() - 12, 0, 12, self.height())
+        self._sync_bar()
         super().resizeEvent(e)
+
+    # ---- scrollbar (shows where you are in the history; hidden when there is none)
+    def _sync_bar(self):
+        n = len(self.screen.scroll) if self.screen.alt is None else 0
+        self.bar.blockSignals(True)
+        self.bar.setRange(0, n)
+        self.bar.setPageStep(self.screen.rows)
+        self.bar.setValue(n - self.offset)
+        self.bar.blockSignals(False)
+        self.bar.setVisible(n > 0)
+
+    def _bar_moved(self, v):
+        self.offset = max(0, self.bar.maximum() - v)
+        self._extend_drag()
+        self.update()
+
+    def scroll_lines(self, n):
+        """n > 0: back into the history"""
+        if self.screen.alt is not None:
+            return
+        self.offset = max(0, min(len(self.screen.scroll), self.offset + n))
+        self._sync_bar()
+        self.update()
 
     def sizes(self):
         return (max(2, (self.width() - 2 * self.PAD_X) // self.cw),
@@ -217,8 +271,9 @@ class TermView(QWidget):
                 (r1, c1), (r2, c2) = sel
                 if r1 <= idx <= r2:
                     a = c1 if idx == r1 else 0
-                    z = c2 + 1 if idx == r2 else sc.cols
-                    p.fillRect(a * self.cw, y, max(0, z - a) * self.cw, self.ch, SEL)
+                    z = c2 if idx == r2 else sc.cols
+                    if z > a:
+                        p.fillRect(a * self.cw, y, (z - a) * self.cw, self.ch, SEL)
         if self.offset == 0 and sc.cursor_visible:
             x, y = sc.cx * self.cw, sc.cy * self.ch
             if self.hasFocus():
@@ -235,17 +290,91 @@ class TermView(QWidget):
         p.end()
 
     # ---- selection / clipboard
+    def _point(self, pos):
+        """(line in all_lines, gap between cells) under a mouse position; the line may lie above / below the window"""
+        _al, first = self._lines()
+        r = int((pos.y() - self.PAD_Y) // self.ch)
+        c = int(round((pos.x() - self.PAD_X) / self.cw))
+        return first + r, min(self.screen.cols, max(0, c))
+
     def _cell(self, pos):
         al, first = self._lines()
         c = min(self.screen.cols - 1, max(0, (pos.x() - self.PAD_X) // self.cw))
         r = min(self.screen.rows - 1, max(0, (pos.y() - self.PAD_Y) // self.ch))
         return first + r, c
 
+    def _clamp(self, pt):
+        n = len(self.screen.all_lines())
+        r, c = pt
+        if r < 0:
+            return 0, 0
+        if r >= n:
+            return n - 1, self.screen.cols
+        return r, c
+
     def _sel_norm(self):
         if not self.sel:
             return None
         a, b = self.sel
-        return (a, b) if a <= b else (b, a)
+        a, b = (a, b) if a <= b else (b, a)
+        return (a, b) if a != b else None
+
+    def _word(self, r, c):
+        """gaps around the word at cell (r, c)"""
+        row = self.screen.all_lines()[r]
+        isw = lambda ch: bool(ch) and (ch.isalnum() or ch in WORD or ord(ch[0]) > 0x2E80)
+        if not (0 <= c < len(row)) or not isw(row[c][0]):
+            return (r, c), (r, min(c + 1, self.screen.cols))
+        a = z = c
+        while a > 0 and (isw(row[a - 1][0]) or row[a - 1][0] == ""):
+            a -= 1
+        while z < len(row) - 1 and (isw(row[z + 1][0]) or row[z + 1][0] == ""):
+            z += 1
+        return (r, a), (r, z + 1)
+
+    def _line(self, r):
+        """a whole logical line: rows joined by wrapping count as one"""
+        al = self.screen.all_lines()
+        a = z = r
+        while a > 0 and getattr(al[a - 1], "wrapped", False):
+            a -= 1
+        while z < len(al) - 1 and getattr(al[z], "wrapped", False):
+            z += 1
+        return (a, 0), (z, self.screen.cols)
+
+    def _set_head(self, pos):
+        """drag: move the moving end of the selection (by letter, word or line)"""
+        if not self.anchor:
+            return
+        head = self._clamp(self._point(pos))
+        if self._unit == "char":
+            self.sel = (self.anchor, head)
+            return
+        cell = (head[0], min(self.screen.cols - 1, head[1]))
+        pick = self._word if self._unit == "word" else (lambda r, _c: self._line(r))
+        h1, h2 = pick(*cell)
+        a1, a2 = self._sel_base
+        self.sel = (min(a1, h1), max(a2, h2))
+
+    def _extend_drag(self):
+        if QApplication.mouseButtons() & Qt.LeftButton and self.anchor:
+            self._set_head(self.mapFromGlobal(QCursor.pos()))
+
+    def _drag_scroll(self):
+        """while selecting, the mouse is above / below the text: scroll along (faster the further away)"""
+        if not (QApplication.mouseButtons() & Qt.LeftButton) or not self.anchor:
+            self._drag.stop()
+            return
+        y = self.mapFromGlobal(QCursor.pos()).y()
+        if y < self.PAD_Y:
+            self.scroll_lines(1 + int((self.PAD_Y - y) // self.ch))
+        elif y > self.height() - self.PAD_Y:
+            self.scroll_lines(-(1 + int((y - self.height() + self.PAD_Y) // self.ch)))
+        else:
+            self._drag.stop()
+            return
+        self._extend_drag()
+        self.update()
 
     def selected_text(self):
         s = self._sel_norm()
@@ -253,18 +382,42 @@ class TermView(QWidget):
             return ""
         al = self.screen.all_lines()
         (r1, c1), (r2, c2) = s
-        out = []
+        out, cur = [], ""
         for r in range(r1, min(r2, len(al) - 1) + 1):
             row = al[r]
             a = c1 if r == r1 else 0
-            z = c2 + 1 if r == r2 else len(row)
-            out.append("".join(x[0] for x in row[a:z]).rstrip())
+            z = c2 if r == r2 else len(row)
+            piece = "".join(x[0] for x in row[a:z])
+            if r < r2 and z >= len(row) and getattr(row, "wrapped", False):
+                cur += piece                    # a long line that only wrapped on screen: copy it as one line
+            else:
+                out.append((cur + piece).rstrip())
+                cur = ""
+        if cur:
+            out.append(cur.rstrip())
         return "\n".join(out)
+
+    def select_all(self):
+        al = self.screen.all_lines()
+        last = len(al) - 1
+        while last > 0 and all(c[0] == " " for c in al[last]):
+            last -= 1
+        self.sel = ((0, 0), (last, self.screen.cols))
+        self.update()
+
+    def clear_history(self):
+        self.screen.dropped += len(self.screen.scroll)
+        self.screen.scroll.clear()
+        self.offset = 0
+        self.sel = self.anchor = None
+        self._sync_bar()
+        self.update()
 
     def copy(self):
         t = self.selected_text()
         if t:
             QGuiApplication.clipboard().setText(t)
+        return bool(t)
 
     def paste(self, text=None):
         t = QGuiApplication.clipboard().text() if text is None else text
@@ -273,7 +426,22 @@ class TermView(QWidget):
         t = t.replace("\r\n", "\n").replace("\n", "\r")
         if self.screen.bracketed:
             t = "\x1b[200~" + t + "\x1b[201~"
+        self.offset = 0
+        self._sync_bar()
         self.session.send(t.encode("utf-8"))
+
+    def _menu(self, gpos):
+        m = QMenu(self)
+        cp = m.addAction("Copy", self.copy)
+        cp.setShortcut(QKeySequence(SHORTCUTS["copy"]))
+        cp.setEnabled(bool(self._sel_norm()))
+        ps = m.addAction("Paste", self.paste)
+        ps.setShortcut(QKeySequence(SHORTCUTS["paste"]))
+        ps.setEnabled(bool(QGuiApplication.clipboard().text()))
+        m.addAction("Select all", self.select_all)
+        m.addSeparator()
+        m.addAction("Clear history", self.clear_history).setEnabled(bool(self.screen.scroll))
+        m.exec(gpos)
 
     # ---- mouse reporting for programs that ask for it (vim, htop, mc, tmux ...). Hold Shift to select text instead.
     def _reporting(self, e):
@@ -305,20 +473,31 @@ class TermView(QWidget):
             self._down = self._btn(e)
             self._report(e, self._down)
             return
+        pos = e.position().toPoint()
         if e.button() == Qt.LeftButton:
-            self.anchor = self._cell(e.position().toPoint())
-            self.sel = None
+            triple = self._last_dbl.isValid() and self._last_dbl.elapsed() < QGuiApplication.styleHints().mouseDoubleClickInterval()
+            if triple:                                          # third click: the whole line
+                self._unit = "line"
+                r, _c = self._cell(pos)
+                self._sel_base = self._line(r)
+                self.sel = self._sel_base
+                self.anchor = self._sel_base[0]
+                self._last_dbl.invalidate()
+            elif e.modifiers() & Qt.ShiftModifier and self.sel:   # Shift+click: make the selection reach here
+                a, b = self._sel_norm() or self.sel
+                self.anchor = a
+                self._unit = "char"
+                self.sel = (a, self._clamp(self._point(pos)))
+            else:
+                self._unit = "char"
+                self.anchor = self._clamp(self._point(pos))
+                self.sel = None
             self.update()
         elif e.button() == Qt.MiddleButton:
             cb = QGuiApplication.clipboard()
             self.paste(cb.text(QClipboard.Selection) or cb.text())
         elif e.button() == Qt.RightButton:
-            if self.sel:
-                self.copy()
-                self.sel = None
-                self.update()
-            else:
-                self.paste()
+            self._menu(e.globalPosition().toPoint())
 
     def mouseMoveEvent(self, e):
         if self._reporting(e):
@@ -327,44 +506,62 @@ class TermView(QWidget):
                 self._report(e, b, True, True)
             return
         if e.buttons() & Qt.LeftButton and self.anchor:
-            self.sel = (self.anchor, self._cell(e.position().toPoint()))
+            y = e.position().y()
+            if (y < self.PAD_Y or y > self.height() - self.PAD_Y) and not self._drag.isActive():
+                self._drag.start()
+            self._set_head(e.position().toPoint())
             self.update()
 
     def mouseReleaseEvent(self, e):
         if self._reporting(e) and self._btn(e) is not None:
             self._report(e, self._btn(e), False)
             return
-        if e.button() == Qt.LeftButton and self.sel and self.sel[0] == self.sel[1]:
-            self.sel = None
+        if e.button() == Qt.LeftButton:
+            self._drag.stop()
+            if not self._sel_norm():
+                self.sel = None
+            else:                                               # Linux: selected text is also the middle-click text
+                cb = QGuiApplication.clipboard()
+                if cb.supportsSelection():
+                    cb.setText(self.selected_text(), QClipboard.Selection)
             self.update()
 
     def mouseDoubleClickEvent(self, e):
         if self._reporting(e) and self._btn(e) is not None:
             self._report(e, self._btn(e))
             return
+        if e.button() != Qt.LeftButton:
+            return
         r, c = self._cell(e.position().toPoint())
-        row = self.screen.all_lines()[r]
-        a = z = c
-        while a > 0 and row[a - 1][0].strip():
-            a -= 1
-        while z < len(row) - 1 and row[z + 1][0].strip():
-            z += 1
-        self.sel = ((r, a), (r, z))
+        self._unit = "word"
+        self._sel_base = self._word(r, c)
+        self.sel = self._sel_base
+        self.anchor = self._sel_base[0]
+        self._last_dbl.start()
         self.update()
 
     def wheelEvent(self, e):
         if e.modifiers() & (Qt.ControlModifier if not MAC else Qt.MetaModifier):
-            self.zoom(1 if e.angleDelta().y() > 0 else -1)
+            self._wacc = 0.0
+            if e.angleDelta().y():
+                self.zoom(1 if e.angleDelta().y() > 0 else -1)
             return
-        n = 3 if e.angleDelta().y() > 0 else -3
+        # trackpads send many small pixel steps, mouse wheels 120 per notch (= 3 lines): add them up, move whole lines
+        px, ang = e.pixelDelta().y(), e.angleDelta().y()
+        self._wacc += px / self.ch if px else ang / 40.0
+        n = int(self._wacc)
+        if not n:
+            return
+        self._wacc -= n
         if self._reporting(e):
-            self._report(e, 64 if n > 0 else 65)
+            for _ in range(min(abs(n), 5)):
+                self._report(e, 64 if n > 0 else 65)
             return
         if self.screen.alt is not None:       # vim / less: wheel = arrow keys
-            self.session.send((self.screen.key_bytes_cursor("A" if n > 0 else "B")) * 3)
+            self.session.send(self.screen.key_bytes_cursor("A" if n > 0 else "B") * min(abs(n), 10))
             return
-        self.offset = max(0, min(len(self.screen.scroll), self.offset + n))
-        self.update()
+        self.scroll_lines(n)
+        self._extend_drag()
 
     # ---- keyboard
     def focusInEvent(self, e):
@@ -391,7 +588,7 @@ class TermView(QWidget):
             return
         sq = key_text(e)
         if sq in (SHORTCUTS["copy"], "Ctrl+Shift+C", "Ctrl+Ins"):
-            if self.sel:
+            if self._sel_norm():
                 self.copy()
                 return
             if not (sq == "Ctrl+C" and not MAC):      # nothing selected: Ctrl+C is the normal "interrupt" key
@@ -405,7 +602,16 @@ class TermView(QWidget):
         elif sq in (SHORTCUTS["zoom_out"], "Ctrl+-"):
             self.zoom(-1)
             return
+        if self.screen.alt is None and mods & Qt.ShiftModifier and not mods & (ctrl | Qt.AltModifier):
+            page = self.screen.rows - 1
+            jump = {Qt.Key_PageUp: page, Qt.Key_PageDown: -page, Qt.Key_Home: 10 ** 9, Qt.Key_End: -10 ** 9}.get(k)
+            if jump:                                    # Shift+PgUp / PgDn / Home / End: scroll the history
+                self.scroll_lines(jump)
+                return
         self.offset = 0
+        self._sync_bar()
+        if self.sel and text:
+            self.sel = None
         data = None
         arrows = {Qt.Key_Up: "A", Qt.Key_Down: "B", Qt.Key_Right: "C", Qt.Key_Left: "D", Qt.Key_Home: "H", Qt.Key_End: "F"}
         if k in arrows:

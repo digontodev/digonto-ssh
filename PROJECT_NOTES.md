@@ -9,6 +9,10 @@ Updated 17 Dec 2026. Context and rules: [CONTEXT.md](CONTEXT.md).
 - Shipped in DigontoOS through the apt repo (digonto-os-update).
 
 ## Last changes
+- 1.8.13 (18 Dec): terminal works like a real terminal (Terminus-like): selection between letters, drag past the
+  edge scrolls along, smooth trackpad scrolling, scrollbar, double-click word / triple-click line, Shift+click extends,
+  right-click menu (Copy, Paste, Select all, Clear history), long wrapped lines copy as one line, Shift+PgUp/PgDn/Home/End
+  scroll the history, selection stays on its text while output arrives, typing clears it; icon from digonto-brand.
 - 79cd460 Release 1.8.11: glass rim on windows (4 px, 2 px on small ones), menus and dialogs in our glass
 - 8361a17 Release 1.8.10: no black square around the window, scroll bars 22 px clear of the corners
 - 8d96959 Release 1.8.9: scroll bars clear of the rounded corners
@@ -17,6 +21,7 @@ Updated 17 Dec 2026. Context and rules: [CONTEXT.md](CONTEXT.md).
 
 ## Open
 - **Speed (DigontoOS felt slower since 11 Dec):** `_GlassPopups` in `digonto_frame.py` is an app-wide Qt event filter that looks at every event. Change it to react only to `QEvent.Polish` and then put a small filter on each menu/dialog. Keep the look.
+- Terminal selection/scroll/copy fixed in 1.8.13.
 - **Every button must work** – full check of all buttons, menus and dialogs (this is the next job in the apps chat).
 - Store screenshots: 1 in `assets/screenshots/` – add up to 4.
 - Real menus in the DigontoOS top bar (global menu) for this app, like macOS.
