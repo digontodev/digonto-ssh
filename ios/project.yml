@@ -31,6 +31,7 @@ targets:
     type: application
     platform: iOS
     sources: [DigontoSSH]
+    scheme: {}
     dependencies:
       - package: Citadel
       - package: SwiftTerm

@@ -36,10 +36,11 @@ jobs:
         run: |
           set -o pipefail
           cd ios
-          xcodebuild -project DigontoSSH.xcodeproj -target DigontoSSH -sdk iphoneos -configuration Release \
-            SYMROOT="$PWD/build" CODE_SIGNING_ALLOWED=NO CODE_SIGNING_REQUIRED=NO CODE_SIGN_IDENTITY="" -skipPackagePluginValidation -skipMacroValidation build | tail -40
-          test -d "build/Release-iphoneos/Digonto SSH.app"
-          mkdir -p Payload && cp -R "build/Release-iphoneos/Digonto SSH.app" Payload/
+          # a scheme build (not -target): SwiftTerm runs a package build-tool plugin
+          xcodebuild -project DigontoSSH.xcodeproj -scheme DigontoSSH -destination generic/platform=iOS -configuration Release \
+            -derivedDataPath "$PWD/dd" CODE_SIGNING_ALLOWED=NO CODE_SIGNING_REQUIRED=NO CODE_SIGN_IDENTITY="" -skipPackagePluginValidation -skipMacroValidation build | tail -60
+          test -d "dd/Build/Products/Release-iphoneos/Digonto SSH.app"
+          mkdir -p Payload && cp -R "dd/Build/Products/Release-iphoneos/Digonto SSH.app" Payload/
           zip -qry digonto-ssh-ios-unsigned.ipa Payload
       - uses: actions/upload-artifact@v4
         with:
