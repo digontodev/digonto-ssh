@@ -1,0 +1,56 @@
+# Digonto SSH for iPhone and iPad. The Xcode project is made from this file with XcodeGen (on GitHub's Macs):
+#   brew install xcodegen && cd ios && xcodegen && open DigontoSSH.xcodeproj
+name: DigontoSSH
+options:
+  bundleIdPrefix: dev.digonto
+  deploymentTarget:
+    iOS: "17.0"
+settings:
+  base:
+    MARKETING_VERSION: "1.9.1"
+    CURRENT_PROJECT_VERSION: "10901"
+    SWIFT_VERSION: "5.0"
+packages:
+  Citadel:
+    url: https://github.com/orlandos-nl/Citadel
+    from: 0.9.2
+  SwiftTerm:
+    url: https://github.com/migueldeicaza/SwiftTerm
+    from: 1.2.5
+  SwiftNIO:
+    url: https://github.com/apple/swift-nio.git
+    from: 2.81.0
+  NIOSSH:
+    url: https://github.com/Wellz26/swift-nio-ssh.git
+    minorVersion: 0.3.4
+  SwiftCrypto:
+    url: https://github.com/apple/swift-crypto.git
+    from: 3.12.3
+targets:
+  DigontoSSH:
+    type: application
+    platform: iOS
+    sources: [DigontoSSH]
+    scheme: {}
+    dependencies:
+      - package: Citadel
+      - package: SwiftTerm
+      - package: SwiftNIO
+        product: NIOCore
+      - package: NIOSSH
+        product: NIOSSH
+      - package: SwiftCrypto
+        product: Crypto
+    settings:
+      base:
+        PRODUCT_BUNDLE_IDENTIFIER: dev.digonto.ssh
+        PRODUCT_NAME: Digonto SSH
+        TARGETED_DEVICE_FAMILY: "1,2"
+        ASSETCATALOG_COMPILER_APPICON_NAME: AppIcon
+        GENERATE_INFOPLIST_FILE: YES
+        INFOPLIST_KEY_CFBundleDisplayName: Digonto SSH
+        INFOPLIST_KEY_UILaunchScreen_Generation: YES
+        INFOPLIST_KEY_UIApplicationSceneManifest_Generation: YES
+        INFOPLIST_KEY_UISupportedInterfaceOrientations_iPhone: "UIInterfaceOrientationPortrait UIInterfaceOrientationLandscapeLeft UIInterfaceOrientationLandscapeRight"
+        INFOPLIST_KEY_UISupportedInterfaceOrientations_iPad: "UIInterfaceOrientationPortrait UIInterfaceOrientationPortraitUpsideDown UIInterfaceOrientationLandscapeLeft UIInterfaceOrientationLandscapeRight"
+        INFOPLIST_KEY_NSLocalNetworkUsageDescription: "Digonto SSH connects to servers on your home network that you add."

@@ -26,3 +26,24 @@ jobs:
           name: digonto-ssh-android-check
           path: android/app/build/outputs/apk/debug/*.apk
           retention-days: 7
+  ios:
+    runs-on: macos-15-intel     # builds for iPhone too; Intel Macs wait less on GitHub than Apple-chip ones
+    steps:
+      - uses: actions/checkout@v5
+      - name: XcodeGen (makes the Xcode project from ios/project.yml)
+        run: brew install xcodegen && cd ios && xcodegen
+      - name: Build for iPhone (not signed yet)
+        run: |
+          set -o pipefail
+          cd ios
+          # a scheme build (not -target): SwiftTerm runs a package build-tool plugin
+          xcodebuild -project DigontoSSH.xcodeproj -scheme DigontoSSH -destination generic/platform=iOS -configuration Release \
+            -derivedDataPath "$PWD/dd" CODE_SIGNING_ALLOWED=NO CODE_SIGNING_REQUIRED=NO CODE_SIGN_IDENTITY="" -skipPackagePluginValidation -skipMacroValidation build > xb.log 2>&1 || { grep -E "error:" xb.log | sort -u | head -80; tail -15 xb.log; exit 1; }
+          test -d "dd/Build/Products/Release-iphoneos/Digonto SSH.app"
+          mkdir -p Payload && cp -R "dd/Build/Products/Release-iphoneos/Digonto SSH.app" Payload/
+          zip -qry digonto-ssh-ios-unsigned.ipa Payload
+      - uses: actions/upload-artifact@v4
+        with:
+          name: digonto-ssh-ios-unsigned
+          path: ios/digonto-ssh-ios-unsigned.ipa
+          retention-days: 7
