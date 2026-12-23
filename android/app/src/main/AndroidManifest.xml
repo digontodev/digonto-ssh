@@ -1,0 +1,27 @@
+<?xml version="1.0" encoding="utf-8"?>
+<manifest xmlns:android="http://schemas.android.com/apk/res/android">
+
+    <!-- only to reach your own servers -->
+    <uses-permission android:name="android.permission.INTERNET" />
+
+    <application
+        android:allowBackup="false"
+        android:icon="@mipmap/ic_launcher"
+        android:roundIcon="@mipmap/ic_launcher_round"
+        android:label="Digonto SSH"
+        android:supportsRtl="true"
+        android:theme="@style/Theme.Digonto">
+
+        <activity android:name=".MainActivity" android:exported="true">
+            <intent-filter>
+                <action android:name="android.intent.action.MAIN" />
+                <category android:name="android.intent.category.LAUNCHER" />
+            </intent-filter>
+        </activity>
+        <activity android:name=".HostActivity" android:exported="false" android:windowSoftInputMode="adjustResize" />
+        <activity android:name=".TermActivity" android:exported="false" android:theme="@style/Theme.Digonto.Dark"
+            android:configChanges="orientation|screenSize|screenLayout|smallestScreenSize|keyboard|keyboardHidden|navigation"
+            android:windowSoftInputMode="adjustResize" />
+        <activity android:name=".FilesActivity" android:exported="false" />
+    </application>
+</manifest>
