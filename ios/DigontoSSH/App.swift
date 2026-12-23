@@ -6,6 +6,9 @@ import NIOCore
 import NIOSSH
 import UniformTypeIdentifiers
 
+/// SwiftTerm has its own Color type: in this app Color means SwiftUI's
+typealias Color = SwiftUI.Color
+
 // Digonto SSH for iPhone and iPad: your servers, a real terminal (vim, htop, nano) and SFTP files.
 // Passwords and keys stay in the iPhone's Keychain. No account, no tracking.
 
