@@ -30,6 +30,18 @@ final class HostKeyCheck: NIOSSHClientServerAuthenticationDelegate, @unchecked S
 }
 
 enum Connect {
+    /// a plain-language reason for a failed connection
+    static func explain(_ error: Error, _ host: Host) -> String {
+        let d = String(describing: error)
+        let local = host.host.hasPrefix("192.168.") || host.host.hasPrefix("10.") || host.host.hasPrefix("172.") || host.host.hasSuffix(".local")
+        if d.contains("NIOConnectionError") || d.contains("connectTimeout") || d.contains("Connection refused") {
+            var t = "Can't reach \(host.host):\(host.port). Check the address and that the server is on."
+            if local { t += " For a home-network server, allow Local Network for Digonto SSH (Settings > Privacy & Security > Local Network) and be on the same Wi-Fi or VPN." }
+            return t
+        }
+        if d.lowercased().contains("auth") { return "Sign-in failed for \(host.user)@\(host.host): check the user name, password or key." }
+        return "Not connected: \(error.localizedDescription)"
+    }
     static func auth(_ h: Host, password: String?) throws -> SSHAuthenticationMethod {
         if h.useKey {
             let text = HostStore.privateKey(h)
