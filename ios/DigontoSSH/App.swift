@@ -73,6 +73,7 @@ struct HostList: View {
                             .swipeActions {
                                 Button(role: .destructive) { store.remove(h) } label: { Label("Delete", systemImage: "trash") }
                                 Button { editing = h } label: { Label("Edit", systemImage: "pencil") }.tint(Dg.plum)
+                                Button { path.append(.files(h)) } label: { Label("Files", systemImage: "folder") }.tint(Dg.wineFixed)
                             }
                             .contextMenu {
                                 Button("Terminal") { path.append(.term(h)) }
@@ -173,6 +174,7 @@ final class TermModel: NSObject, ObservableObject, TerminalViewDelegate {
         view.nativeForegroundColor = UIColor(red: 0xE9 / 255, green: 0xE4 / 255, blue: 0xF5 / 255, alpha: 1)
     }
 
+    private var retried = false
     func start(ask: @escaping @Sendable (String, Bool) async -> Bool, askPassword: @escaping () async -> String?) {
         task = Task { [weak self] in
             guard let self else { return }
@@ -200,6 +202,14 @@ final class TermModel: NSObject, ObservableObject, TerminalViewDelegate {
                 }
                 await MainActor.run { self.status = "Disconnected"; self.closed = true }
             } catch {
+                // the first try often fails while the system asks for Local Network access: try once more by itself
+                if !self.retried, String(describing: error).contains("NIOConnectionError") {
+                    self.retried = true
+                    await MainActor.run { self.status = "Connecting…" }
+                    try? await Task.sleep(nanoseconds: 1_500_000_000)
+                    await MainActor.run { self.start(ask: ask, askPassword: askPassword) }
+                    return
+                }
                 await MainActor.run { self.status = Connect.explain(error, self.host); self.closed = true }
             }
             try? await self.client?.close()
@@ -207,6 +217,12 @@ final class TermModel: NSObject, ObservableObject, TerminalViewDelegate {
     }
 
     func stop() { task?.cancel(); Task { try? await client?.close() } }
+
+    /// the whole terminal text (scrollback included) to the clipboard
+    func copyAll() {
+        let d = view.getTerminal().getBufferAsData()
+        UIPasteboard.general.string = String(decoding: d, as: UTF8.self).replacingOccurrences(of: "\r", with: "")
+    }
 
     func send(_ bytes: [UInt8]) {
         guard let w = writer else { return }
@@ -261,9 +277,14 @@ struct TerminalScreen: View {
         .toolbar {
             ToolbarItem(placement: .topBarTrailing) {
                 Menu {
-                    Button("Paste") { if let s = UIPasteboard.general.string { model.send(Array(s.utf8)) } }
-                    if model.closed { Button("Connect again") { connect() } }
+                    Button { model.view.copy(nil) } label: { Label("Copy selection", systemImage: "doc.on.doc") }
+                    Button { model.copyAll() } label: { Label("Copy all text", systemImage: "doc.on.clipboard") }
+                    Button { if let s = UIPasteboard.general.string { model.send(Array(s.utf8)) } } label: { Label("Paste", systemImage: "doc.on.clipboard.fill") }
+                    if model.closed { Button { connect() } label: { Label("Connect again", systemImage: "arrow.clockwise") } }
                 } label: { Image(systemName: "ellipsis.circle") }
+            }
+            ToolbarItem(placement: .topBarTrailing) {
+                NavigationLink(value: HostList.Route.files(host)) { Image(systemName: "folder") }
             }
         }
         .onAppear { connect(); DispatchQueue.main.asyncAfter(deadline: .now() + 0.5) { _ = model.view.becomeFirstResponder() } }

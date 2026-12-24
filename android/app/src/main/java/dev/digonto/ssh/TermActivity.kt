@@ -99,12 +99,20 @@ class TermActivity : AppCompatActivity() {
 
     private fun more() {
         val c = conn ?: return
-        AlertDialog.Builder(this).setItems(arrayOf("Paste", "Disconnect")) { _, w ->
+        val clip = getSystemService(CLIPBOARD_SERVICE) as ClipboardManager
+        AlertDialog.Builder(this).setItems(arrayOf("Copy screen", "Copy all text", "Paste", "Disconnect")) { _, w ->
             when (w) {
-                0 -> (getSystemService(CLIPBOARD_SERVICE) as ClipboardManager).primaryClip?.getItemAt(0)?.coerceToText(this)?.let { view.paste(it.toString()) }
-                1 -> { c.close(); Sessions.open.remove(c); finish() }
+                0 -> copyText(clip, (0 until c.term.rows).joinToString("\n") { c.term.rowText(it) }.trimEnd())
+                1 -> copyText(clip, c.term.allLines().joinToString("\n") { l -> l.joinToString("") { it.ch }.trimEnd() }.trimEnd())
+                2 -> clip.primaryClip?.getItemAt(0)?.coerceToText(this)?.let { view.paste(it.toString()) }
+                3 -> { c.close(); Sessions.open.remove(c); finish() }
             }
         }.show()
+    }
+
+    private fun copyText(clip: ClipboardManager, text: String) {
+        clip.setPrimaryClip(android.content.ClipData.newPlainText("Digonto SSH", text))
+        android.widget.Toast.makeText(this, "Copied", android.widget.Toast.LENGTH_SHORT).show()
     }
 
     private fun drawCtrl() {
