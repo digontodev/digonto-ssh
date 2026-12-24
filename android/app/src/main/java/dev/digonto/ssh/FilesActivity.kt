@@ -128,7 +128,7 @@ class FilesActivity : AppCompatActivity() {
     private fun row(title: String, sub: String, onClick: () -> Unit) = LinearLayout(this).apply {
         orientation = LinearLayout.HORIZONTAL
         setPadding(dp(14), dp(12), dp(14), dp(12))
-        background = GradientDrawable().apply { cornerRadius = dpf(12f); setColor(Color.WHITE); setStroke(dp(1), Dg.LINE) }
+        background = GradientDrawable().apply { cornerRadius = dpf(12f); setColor(Dg.CARD); setStroke(dp(1), Dg.LINE) }
         addView(TextView(this@FilesActivity).apply { text = title; textSize = 15f; setTextColor(Dg.INK); maxLines = 1; ellipsize = android.text.TextUtils.TruncateAt.MIDDLE }, LinearLayout.LayoutParams(0, WRAP, 1f))
         addView(TextView(this@FilesActivity).apply { text = sub; textSize = 12f; setTextColor(Dg.SOFT) })
         setOnClickListener { onClick() }
