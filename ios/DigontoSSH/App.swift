@@ -200,7 +200,7 @@ final class TermModel: NSObject, ObservableObject, TerminalViewDelegate {
                 }
                 await MainActor.run { self.status = "Disconnected"; self.closed = true }
             } catch {
-                await MainActor.run { self.status = "Not connected: \(error.localizedDescription)"; self.closed = true }
+                await MainActor.run { self.status = Connect.explain(error, self.host); self.closed = true }
             }
             try? await self.client?.close()
         }
@@ -352,7 +352,7 @@ struct FilesScreen: View {
             sftp = s
             path = try await s.getRealPath(atPath: ".")
             await load()
-        } catch { status = "Not connected: \(error.localizedDescription)" }
+        } catch { status = Connect.explain(error, host) }
     }
 
     private func open(_ p: String) { path = p; Task { await load() } }
