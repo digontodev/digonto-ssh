@@ -54,25 +54,25 @@ class FilesActivity : AppCompatActivity() {
             val a = Answer<Boolean>()
             runOnUiThread {
                 AlertDialog.Builder(this).setTitle(if (changed) "The server key has CHANGED" else "New server")
-                    .setMessage("$hp\n$fp").setPositiveButton("Trust") { _, _ -> a.set(true) }
-                    .setNegativeButton("Cancel") { _, _ -> a.set(false) }.setOnCancelListener { a.set(false) }.show()
+                    .setMessage("$hp\n$fp").setPositiveButton(tr("Trust")) { _, _ -> a.set(true) }
+                    .setNegativeButton(tr("Cancel")) { _, _ -> a.set(false) }.setOnCancelListener { a.set(false) }.show()
             }
             a.await() == true
         }
         c.askPassword = { prompt ->
             val a = Answer<String>()
             runOnUiThread {
-                val f = field("Password", password = true)
+                val f = field(tr("Password"), password = true)
                 AlertDialog.Builder(this).setTitle(c.title).setMessage(prompt.trim()).setView(android.widget.FrameLayout(this).apply { setPadding(dp(20), 0, dp(20), 0); addView(f) })
-                    .setPositiveButton("OK") { _, _ -> a.set(f.text.toString()) }.setNegativeButton("Cancel") { _, _ -> a.set(null) }.show()
+                    .setPositiveButton(tr("OK")) { _, _ -> a.set(f.text.toString()) }.setNegativeButton(tr("Cancel")) { _, _ -> a.set(null) }.show()
             }
             a.await()
         }
         val root = LinearLayout(this).apply { orientation = LinearLayout.VERTICAL; setBackgroundColor(Dg.PAPER) }
         val bar = header("Files · ${c.title}", null) { finish() }
-        headerAction(bar, "Upload") { upload.launch(arrayOf("*/*")) }
+        headerAction(bar, tr("Upload")) { upload.launch(arrayOf("*/*")) }
         headerAction(bar, "⋯") {
-            AlertDialog.Builder(this).setItems(arrayOf("New folder", "Refresh")) { _, w -> if (w == 0) newFolder() else load() }.show()
+            AlertDialog.Builder(this).setItems(arrayOf(tr("New folder"), tr("Refresh"))) { _, w -> if (w == 0) newFolder() else load() }.show()
         }
         root.addView(bar)
         where = TextView(this).apply { textSize = 13f; setTextColor(Dg.SOFT); typeface = android.graphics.Typeface.MONOSPACE; setPadding(dp(16), dp(10), dp(16), dp(4)) }
@@ -143,24 +143,24 @@ class FilesActivity : AppCompatActivity() {
     }
 
     private fun manage(full: String, name: String) {
-        AlertDialog.Builder(this).setTitle(name).setItems(arrayOf("Rename", "Delete")) { _, w ->
+        AlertDialog.Builder(this).setTitle(name).setItems(arrayOf(tr("Rename"), tr("Delete"))) { _, w ->
             if (w == 0) {
-                val f = field("New name", name)
-                AlertDialog.Builder(this).setTitle("Rename").setView(android.widget.FrameLayout(this).apply { setPadding(dp(20), 0, dp(20), 0); addView(f) })
-                    .setPositiveButton("Rename") { _, _ -> io("Renaming…") { sftp!!.rename(full, full.substringBeforeLast('/') + "/" + f.text.toString().trim()); null } }
-                    .setNegativeButton("Cancel", null).show()
+                val f = field(tr("New name"), name)
+                AlertDialog.Builder(this).setTitle(tr("Rename")).setView(android.widget.FrameLayout(this).apply { setPadding(dp(20), 0, dp(20), 0); addView(f) })
+                    .setPositiveButton(tr("Rename")) { _, _ -> io("Renaming…") { sftp!!.rename(full, full.substringBeforeLast('/') + "/" + f.text.toString().trim()); null } }
+                    .setNegativeButton(tr("Cancel"), null).show()
             } else AlertDialog.Builder(this).setMessage("Delete $name on the server? This cannot be undone.")
-                .setPositiveButton("Delete") { _, _ ->
+                .setPositiveButton(tr("Delete")) { _, _ ->
                     io("Deleting…") { val s = sftp!!; if (s.stat(full).isDir) s.rmdir(full) else s.rm(full); "Deleted" }
-                }.setNegativeButton("Cancel", null).show()
+                }.setNegativeButton(tr("Cancel"), null).show()
         }.show()
     }
 
     private fun newFolder() {
-        val f = field("Folder name")
-        AlertDialog.Builder(this).setTitle("New folder").setView(android.widget.FrameLayout(this).apply { setPadding(dp(20), 0, dp(20), 0); addView(f) })
-            .setPositiveButton("Make") { _, _ -> io("Making…") { sftp!!.mkdir("$path/${f.text.toString().trim()}"); null } }
-            .setNegativeButton("Cancel", null).show()
+        val f = field(tr("Folder name"))
+        AlertDialog.Builder(this).setTitle(tr("New folder")).setView(android.widget.FrameLayout(this).apply { setPadding(dp(20), 0, dp(20), 0); addView(f) })
+            .setPositiveButton(tr("Make")) { _, _ -> io("Making…") { sftp!!.mkdir("$path/${f.text.toString().trim()}"); null } }
+            .setNegativeButton(tr("Cancel"), null).show()
     }
 
     override fun onDestroy() {

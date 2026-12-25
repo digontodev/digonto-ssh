@@ -35,7 +35,7 @@ class TermActivity : AppCompatActivity() {
         val root = LinearLayout(this).apply { orientation = LinearLayout.VERTICAL; setBackgroundColor(TermView.BG) }
         val bar = header(c.title, null) { finish() }
         bar.setPadding(dp(10), dp(6), dp(8), dp(6))
-        headerAction(bar, "Files") { startActivity(Intent(this, FilesActivity::class.java).putExtra("conn", Sessions.open.indexOf(c))) }
+        headerAction(bar, tr("Files")) { startActivity(Intent(this, FilesActivity::class.java).putExtra("conn", Sessions.open.indexOf(c))) }
         headerAction(bar, "⋯") { more() }
         root.addView(bar)
         status = TextView(this).apply { setTextColor(Color.WHITE); textSize = 13f; setPadding(dp(12), dp(6), dp(12), dp(6)); setBackgroundColor(0xFF8A2150.toInt()) }
@@ -53,7 +53,7 @@ class TermActivity : AppCompatActivity() {
                     .setMessage(if (changed) "$hp now shows a different key:\n$fp\n\nIf you did not reinstall that server, someone may be in between. Only go on if you are sure."
                                 else "First time connecting to $hp.\nIts key fingerprint is:\n$fp\n\nTrust it? It is remembered on all your devices.")
                     .setPositiveButton(if (changed) "Trust the new key" else "Trust") { _, _ -> a.set(true) }
-                    .setNegativeButton("Cancel") { _, _ -> a.set(false) }
+                    .setNegativeButton(tr("Cancel")) { _, _ -> a.set(false) }
                     .setOnCancelListener { a.set(false) }.show()
             }
             a.await() == true
@@ -61,10 +61,10 @@ class TermActivity : AppCompatActivity() {
         c.askPassword = { prompt ->
             val a = Answer<String>()
             runOnUiThread {
-                val f = field("Password", password = true)
+                val f = field(tr("Password"), password = true)
                 AlertDialog.Builder(this).setTitle(c.title).setMessage(prompt.trim()).setView(FrameLayout(this).apply { setPadding(dp(20), 0, dp(20), 0); addView(f) })
-                    .setPositiveButton("OK") { _, _ -> a.set(f.text.toString()) }
-                    .setNegativeButton("Cancel") { _, _ -> a.set(null) }
+                    .setPositiveButton(tr("OK")) { _, _ -> a.set(f.text.toString()) }
+                    .setNegativeButton(tr("Cancel")) { _, _ -> a.set(null) }
                     .setOnCancelListener { a.set(null) }.show()
             }
             a.await()
@@ -74,7 +74,7 @@ class TermActivity : AppCompatActivity() {
     }
 
     private fun startConn() {
-        status.text = "Connecting…"; status.visibility = android.view.View.VISIBLE
+        status.text = tr("Connecting…"); status.visibility = android.view.View.VISIBLE
         view.post {
             val (cols, rows) = view.gridSize()
             Thread { conn?.start(cols, rows) }.start()
@@ -100,7 +100,7 @@ class TermActivity : AppCompatActivity() {
     private fun more() {
         val c = conn ?: return
         val clip = getSystemService(CLIPBOARD_SERVICE) as ClipboardManager
-        AlertDialog.Builder(this).setItems(arrayOf("Copy screen", "Copy all text", "Paste", "Disconnect")) { _, w ->
+        AlertDialog.Builder(this).setItems(arrayOf(tr("Copy screen"), tr("Copy all text"), tr("Paste"), tr("Disconnect"))) { _, w ->
             when (w) {
                 0 -> copyText(clip, (0 until c.term.rows).joinToString("\n") { c.term.rowText(it) }.trimEnd())
                 1 -> copyText(clip, c.term.allLines().joinToString("\n") { l -> l.joinToString("") { it.ch }.trimEnd() }.trimEnd())
@@ -112,7 +112,7 @@ class TermActivity : AppCompatActivity() {
 
     private fun copyText(clip: ClipboardManager, text: String) {
         clip.setPrimaryClip(android.content.ClipData.newPlainText("Digonto SSH", text))
-        android.widget.Toast.makeText(this, "Copied", android.widget.Toast.LENGTH_SHORT).show()
+        android.widget.Toast.makeText(this, tr("Copied"), android.widget.Toast.LENGTH_SHORT).show()
     }
 
     private fun drawCtrl() {
