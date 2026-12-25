@@ -27,7 +27,7 @@ class HostActivity : AppCompatActivity() {
     private val loadKey = registerForActivityResult(ActivityResultContracts.OpenDocument()) { uri ->
         uri ?: return@registerForActivityResult
         val t = contentResolver.openInputStream(uri)?.use { String(it.readBytes()) } ?: ""
-        if (!t.contains("PRIVATE KEY")) Toast.makeText(this, "That does not look like a private key file", Toast.LENGTH_LONG).show()
+        if (!t.contains("PRIVATE KEY")) Toast.makeText(this, tr("That does not look like a private key file"), Toast.LENGTH_LONG).show()
         key.setText(t.trim())
     }
 
@@ -45,25 +45,25 @@ class HostActivity : AppCompatActivity() {
         root.addView(scroll, LinearLayout.LayoutParams(MATCH, 0, 1f))
 
         fun add(lbl: String, f: android.widget.EditText) = f.also { body.addView(label(lbl)); body.addView(it) }
-        val name = add("Name", field("My server", h.optString("name")))
-        val host = add("Address", field("192.168.2.42 or example.com", h.optString("host")))
+        val name = add("Name", field(tr("My server"), h.optString("name")))
+        val host = add("Address", field(tr("192.168.2.42 or example.com"), h.optString("host")))
         val port = add("Port", field("22", h.optInt("port", 22).toString(), number = true))
-        val user = add("User", field("root", h.optString("user")))
-        body.addView(label("Sign in with"))
+        val user = add("User", field(tr("root"), h.optString("user")))
+        body.addView(label(tr("Sign in with")))
         val auth = RadioGroup(this).apply { orientation = RadioGroup.HORIZONTAL }
-        val rPw = RadioButton(this).apply { text = "Password"; id = 1 }
-        val rKey = RadioButton(this).apply { text = "Key"; id = 2 }
+        val rPw = RadioButton(this).apply { text = tr("Password"); id = 1 }
+        val rKey = RadioButton(this).apply { text = tr("Key"); id = 2 }
         auth.addView(rPw); auth.addView(rKey)
         body.addView(auth)
-        val pwLabel = label("Password (leave empty to be asked each time)")
+        val pwLabel = label(tr("Password (leave empty to be asked each time)"))
         val pw = field("", h.optString("password"), password = true)
         body.addView(pwLabel); body.addView(pw)
-        val keyLabel = label("Private key")
-        key = field("-----BEGIN OPENSSH PRIVATE KEY-----", h.optString("key"), lines = 4)
-        val keyPass = field("Key passphrase (if it has one)", h.optString("key_pass"), password = true)
+        val keyLabel = label(tr("Private key"))
+        key = field(tr("-----BEGIN OPENSSH PRIVATE KEY-----"), h.optString("key"), lines = 4)
+        val keyPass = field(tr("Key passphrase (if it has one)"), h.optString("key_pass"), password = true)
         val keyButtons = LinearLayout(this).apply { orientation = LinearLayout.HORIZONTAL }
-        keyButtons.addView(plainButton("Load key file") { loadKey.launch(arrayOf("*/*")) }, LinearLayout.LayoutParams(0, WRAP, 1f).apply { marginEnd = dp(8) })
-        keyButtons.addView(plainButton("Make a new key") { makeKey(name.text.toString()) }, LinearLayout.LayoutParams(0, WRAP, 1f))
+        keyButtons.addView(plainButton(tr("Load key file")) { loadKey.launch(arrayOf("*/*")) }, LinearLayout.LayoutParams(0, WRAP, 1f).apply { marginEnd = dp(8) })
+        keyButtons.addView(plainButton(tr("Make a new key")) { makeKey(name.text.toString()) }, LinearLayout.LayoutParams(0, WRAP, 1f))
         val keyViews = listOf(keyLabel, key, keyPass, keyButtons)
         keyViews.forEach { body.addView(it) }
         (keyPass.layoutParams as? LinearLayout.LayoutParams)?.topMargin = dp(8)
@@ -76,11 +76,11 @@ class HostActivity : AppCompatActivity() {
         auth.setOnCheckedChangeListener { _, _ -> show() }
         auth.check(if (h.optString("auth") == "key") 2 else 1)
         show()
-        val group = add("Group (optional)", field("Home", h.optString("group")))
-        val cmd = add("Run after connecting (optional)", field("tmux attach || tmux", h.optString("command")))
+        val group = add("Group (optional)", field(tr("Home"), h.optString("group")))
+        val cmd = add("Run after connecting (optional)", field(tr("tmux attach || tmux"), h.optString("command")))
         val note = add("Note (optional)", field("", h.optString("note")))
 
-        body.addView(mainButton("Save") {
+        body.addView(mainButton(tr("Save")) {
             if (host.text.isBlank()) { host.error = "Needed"; return@mainButton }
             h.put("name", name.text.toString().trim()).put("host", host.text.toString().trim())
                 .put("port", port.text.toString().toIntOrNull() ?: 22).put("user", user.text.toString().trim())
@@ -112,9 +112,9 @@ class HostActivity : AppCompatActivity() {
             r.onSuccess { (priv, pub) ->
                 key.setText(priv.trim())
                 (getSystemService(CLIPBOARD_SERVICE) as ClipboardManager).setPrimaryClip(ClipData.newPlainText("public key", pub))
-                AlertDialog.Builder(this@HostActivity).setTitle("New key made")
+                AlertDialog.Builder(this@HostActivity).setTitle(tr("New key made"))
                     .setMessage("The public key is copied. Add it on the server to ~/.ssh/authorized_keys, then save here.\n\n$pub")
-                    .setPositiveButton("OK", null).show()
+                    .setPositiveButton(tr("OK"), null).show()
             }.onFailure { Toast.makeText(this@HostActivity, "Could not make a key: ${it.message}", Toast.LENGTH_LONG).show() }
         }
     }
