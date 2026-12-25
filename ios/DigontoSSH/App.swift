@@ -46,7 +46,11 @@ enum Dg {
 @main
 struct DigontoSSHApp: App {
     @StateObject private var store = HostStore()
-    var body: some Scene { WindowGroup { HostList().environmentObject(store).tint(Dg.wine) } }
+    var body: some Scene { WindowGroup {
+            OpeningHost(title: "Digonto SSH") {
+     HostList().environmentObject(store).tint(Dg.wine) 
+            }
+        } }
 }
 
 struct HostList: View {
