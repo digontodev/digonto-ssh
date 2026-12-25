@@ -1,4 +1,10 @@
 """Settings window: terminal colour profile, font and size, with a live preview."""
+try:
+    from digonto_i18n import tr as _t
+except ImportError:  # pragma: no cover
+    def _t(s):
+        return s
+
 import copy
 
 from PySide6.QtCore import QSize, Qt
@@ -110,7 +116,7 @@ class TermSettingsDialog(QDialog):
 
     def __init__(self, parent=None):
         super().__init__(parent)
-        self.setWindowTitle("Terminal settings")
+        self.setWindowTitle(_t("Terminal settings"))
         self.setMinimumSize(900, 640)
         self.custom = T.custom_profiles()
         self.name = T.profile_name()
@@ -126,14 +132,14 @@ class TermSettingsDialog(QDialog):
         self.lst.currentItemChanged.connect(self.chosen)
         left.addWidget(self.lst, 1)
         row = QHBoxLayout()
-        self.b_new, self.b_ren, self.b_del = QPushButton("Save as new ..."), QPushButton("Rename"), QPushButton("Delete")
+        self.b_new, self.b_ren, self.b_del = QPushButton(_t("Save as new ...")), QPushButton(_t("Rename")), QPushButton(_t("Delete"))
         self.b_new.clicked.connect(self.save_new)
         self.b_ren.clicked.connect(self.rename)
         self.b_del.clicked.connect(self.delete)
         for b in (self.b_new, self.b_ren, self.b_del):
             row.addWidget(b)
         left.addLayout(row)
-        note = QLabel("Built-in profiles stay as they are. Change a colour and a copy of your own is made for you.")
+        note = QLabel(_t("Built-in profiles stay as they are. Change a colour and a copy of your own is made for you."))
         note.setWordWrap(True)
         note.setStyleSheet("color:#5B5278; font-size:11px;")
         left.addWidget(note)
@@ -154,7 +160,7 @@ class TermSettingsDialog(QDialog):
             g.addWidget(QLabel(label), 0, i)
             g.addWidget(s, 1, i)
         right.addLayout(g)
-        right.addWidget(QLabel("Terminal colours (used by ls, vim, htop ...)"))
+        right.addWidget(QLabel(_t("Terminal colours (used by ls, vim, htop ...)")))
         ga = QGridLayout()
         ga.setHorizontalSpacing(6)
         ga.setVerticalSpacing(6)
@@ -172,7 +178,7 @@ class TermSettingsDialog(QDialog):
         self.font.setMinimumWidth(260)
         self.font.currentIndexChanged.connect(self.font_changed)
         form.addRow("Font", self.font)
-        self.allfonts = QCheckBox("Show all fonts of this computer (not only fixed-width ones)")
+        self.allfonts = QCheckBox(_t("Show all fonts of this computer (not only fixed-width ones)"))
         self.allfonts.toggled.connect(lambda _on: self.fill_fonts(self.font.currentData()))
         form.addRow("", self.allfonts)
         self.pt = QSpinBox()
@@ -181,19 +187,19 @@ class TermSettingsDialog(QDialog):
         self.pt.valueChanged.connect(self.font_changed)
         form.addRow("Font size", self.pt)
         right.addLayout(form)
-        hint = QLabel("Fonts marked * come with the program (Google Fonts, open source). The others are installed on this computer.")
+        hint = QLabel(_t("Fonts marked * come with the program (Google Fonts, open source). The others are installed on this computer."))
         hint.setWordWrap(True)
         hint.setStyleSheet("color:#5B5278; font-size:11px;")
         right.addWidget(hint)
         right.addStretch(1)
         btns = QHBoxLayout()
-        reset = QPushButton("Reset to default")
+        reset = QPushButton(_t("Reset to default"))
         reset.clicked.connect(self.reset)
         btns.addWidget(reset)
         btns.addStretch()
-        cancel = QPushButton("Cancel")
+        cancel = QPushButton(_t("Cancel"))
         cancel.clicked.connect(self.reject)
-        ok = QPushButton("OK")
+        ok = QPushButton(_t("OK"))
         ok.setDefault(True)
         ok.setProperty("primary", True)
         ok.clicked.connect(self.accept_and_save)
@@ -286,7 +292,7 @@ class TermSettingsDialog(QDialog):
         if not ok or not n:
             return ""
         if n in T.PROFILES or (n in self.custom and n != default):
-            QMessageBox.warning(self, "Terminal settings", "A profile with this name exists already.")
+            QMessageBox.warning(self, _t("Terminal settings"), "A profile with this name exists already.")
             return ""
         return n
 
@@ -313,7 +319,7 @@ class TermSettingsDialog(QDialog):
     def delete(self):
         if self.name not in self.custom:
             return
-        if QMessageBox.question(self, "Terminal settings", f"Delete the profile '{self.name}'?") != QMessageBox.Yes:
+        if QMessageBox.question(self, _t("Terminal settings"), f"Delete the profile '{self.name}'?") != QMessageBox.Yes:
             return
         del self.custom[self.name]
         self.name = T.DEFAULT_PROFILE
