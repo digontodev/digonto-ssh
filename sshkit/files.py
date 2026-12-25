@@ -1,4 +1,10 @@
 """SFTP file manager: local folder on the left, server folder on the right."""
+try:
+    from digonto_i18n import tr as _t
+except ImportError:  # pragma: no cover
+    def _t(s):
+        return s
+
 import os
 import posixpath
 import stat
@@ -59,15 +65,15 @@ class Panel(QWidget):
         r = QHBoxLayout()
         self.edit = QLineEdit()
         self.edit.returnPressed.connect(lambda: self.go(self.edit.text()))
-        up = QPushButton("Up")
+        up = QPushButton(_t("Up"))
         up.clicked.connect(self.up)
-        rf = QPushButton("Refresh")
+        rf = QPushButton(_t("Refresh"))
         rf.clicked.connect(lambda: self.go(self.path))
         for w, st in ((up, 0), (self.edit, 1), (rf, 0)):
             r.addWidget(w, st)
         v.addLayout(r)
         self.tree = QTreeWidget()
-        self.tree.setHeaderLabels(["Name", "Size", "Modified"])
+        self.tree.setHeaderLabels([_t("Name"), "Size", "Modified"])
         self.tree.setRootIsDecorated(False)
         self.tree.setSortingEnabled(False)
         self.tree.setSelectionMode(QAbstractItemView.ExtendedSelection)
@@ -137,7 +143,7 @@ class LocalPanel(Panel):
         self.fill(ents)
 
     def mkdir(self):
-        n, ok = QInputDialog.getText(self, "New folder", "Name")
+        n, ok = QInputDialog.getText(self, _t("New folder"), "Name")
         if ok and n:
             try:
                 os.mkdir(self.join(n))
@@ -149,7 +155,7 @@ class LocalPanel(Panel):
         s = self.selected()
         if len(s) != 1:
             return
-        n, ok = QInputDialog.getText(self, "Rename", "New name", text=s[0][0])
+        n, ok = QInputDialog.getText(self, _t("Rename"), "New name", text=s[0][0])
         if ok and n and n != s[0][0]:
             try:
                 os.rename(self.join(s[0][0]), self.join(n))
@@ -161,7 +167,7 @@ class LocalPanel(Panel):
         s = self.selected()
         if not s:
             return
-        if QMessageBox.question(self, "Delete", f"Move {len(s)} item(s) to the trash?") != QMessageBox.Yes:
+        if QMessageBox.question(self, _t("Delete"), f"Move {len(s)} item(s) to the trash?") != QMessageBox.Yes:
             return
         from PySide6.QtCore import QFile
         for name, _d in s:
@@ -190,7 +196,7 @@ class RemotePanel(Panel):
         if self.sftp is None:
             return
         path = path or "/"
-        self.status.setText("Loading ...")
+        self.status.setText(_t("Loading ..."))
 
         def work(t):
             ents = []
@@ -213,7 +219,7 @@ class RemotePanel(Panel):
             return False
 
     def mkdir(self):
-        n, ok = QInputDialog.getText(self, "New folder", "Name")
+        n, ok = QInputDialog.getText(self, _t("New folder"), "Name")
         if ok and n:
             Task(lambda t: self.sftp.mkdir(self.join(n)), lambda _: self.go(self.path), self._fail)
 
@@ -221,7 +227,7 @@ class RemotePanel(Panel):
         s = self.selected()
         if len(s) != 1:
             return
-        n, ok = QInputDialog.getText(self, "Rename", "New name", text=s[0][0])
+        n, ok = QInputDialog.getText(self, _t("Rename"), "New name", text=s[0][0])
         if ok and n and n != s[0][0]:
             Task(lambda t: self.sftp.rename(self.join(s[0][0]), self.join(n)), lambda _: self.go(self.path), self._fail)
 
@@ -229,7 +235,7 @@ class RemotePanel(Panel):
         s = self.selected()
         if not s:
             return
-        if QMessageBox.question(self, "Delete on the server",
+        if QMessageBox.question(self, _t("Delete on the server"),
                                 f"Permanently delete {len(s)} item(s) on the server?\nThis cannot be undone.") != QMessageBox.Yes:
             return
         base = self.path
@@ -293,8 +299,8 @@ class FilesTab(QWidget):
         self.bar = QProgressBar()
         self.bar.setRange(0, 1000)
         self.bar.setVisible(False)
-        self.msg = QLabel("Tip: you can also drag files from your file manager onto the server list.")
-        self.cancel = QPushButton("Cancel")
+        self.msg = QLabel(_t("Tip: you can also drag files from your file manager onto the server list."))
+        self.cancel = QPushButton(_t("Cancel"))
         self.cancel.setVisible(False)
         r.addWidget(self.msg, 1)
         r.addWidget(self.bar, 1)
@@ -304,7 +310,7 @@ class FilesTab(QWidget):
 
     def _begin(self, text, fn, refresh):
         if self.task is not None:
-            self.msg.setText("A transfer is already running.")
+            self.msg.setText(_t("A transfer is already running."))
             return
         self.bar.setVisible(True)
         self.bar.setValue(0)
@@ -326,7 +332,7 @@ class FilesTab(QWidget):
             self.task = None
             self.bar.setVisible(False)
             self.cancel.setVisible(False)
-            self.msg.setText("Error: " + m)
+            self.msg.setText(_t("Error: ") + m)
             refresh()
         self.task = Task(fn, finish, fail, prog)
         self.cancel.clicked.connect(lambda: setattr(self.task, "cancel", True) if self.task else None)

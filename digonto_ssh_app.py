@@ -1,6 +1,12 @@
 #!/usr/bin/env python3
 """Digonto SSH - the terminal of this computer (guest mode) and SSH + SFTP to your servers, kept in an encrypted vault
 on your own sync folder (account)."""
+try:
+    from digonto_i18n import tr as _t
+except ImportError:  # pragma: no cover
+    def _t(s):
+        return s
+
 import os
 import sys
 
@@ -209,7 +215,7 @@ class LoginPanel(fr.Solid):
         outer.addWidget(scroll, 1)
         v = QVBoxLayout(card)
         v.setSpacing(12)
-        title = QLabel("Sign in to your vault")
+        title = QLabel(_t("Sign in to your vault"))
         title.setStyleSheet("font-size:24px; font-weight:700;")
         v.addWidget(title)
         intro = QLabel("Your servers are saved in one encrypted vault. Use the same e-mail, password and vault "
@@ -223,14 +229,14 @@ class LoginPanel(fr.Solid):
         self.note.setVisible(bool(note))
         v.addWidget(self.note)
         self.email = QLineEdit(s.value("email", ""))
-        self.email.setPlaceholderText("you@example.com")
+        self.email.setPlaceholderText(_t("you@example.com"))
         self.pw = QLineEdit()
         self.pw.setEchoMode(QLineEdit.Password)
         v.addWidget(_above("E-mail", self.email))
         v.addWidget(_above("Vault password", self.pw))
         saved = load_vault_login()
-        self.keep_pw = QCheckBox("Remember my vault password on this computer")
-        self.keep_pw.setToolTip("Signs in automatically next time")
+        self.keep_pw = QCheckBox(_t("Remember my vault password on this computer"))
+        self.keep_pw.setToolTip(_t("Signs in automatically next time"))
         self.keep_pw.setChecked(bool(saved.get("password")))
         if saved.get("password"):
             self.pw.setText(saved["password"])
@@ -258,7 +264,7 @@ class LoginPanel(fr.Solid):
         self.status.setWordWrap(True)
         self.status.setStyleSheet("font-size:12.5px;")
         sh.addWidget(self.status, 1)
-        self.b_change = QPushButton("Change")
+        self.b_change = QPushButton(_t("Change"))
         self.b_change.setFlat(True)
         self.b_change.setCursor(Qt.PointingHandCursor)
         self.b_change.setStyleSheet("/*dg-keep*/ QPushButton { border:none; background:transparent; color:#FFB347;"
@@ -272,19 +278,19 @@ class LoginPanel(fr.Solid):
         sf.setContentsMargins(0, 4, 0, 0)
         sf.setSpacing(10)
         self.host = QLineEdit(s.value("host", ""))
-        self.host.setPlaceholderText("VPN address or IP of your server, e.g. 10.8.0.1")
+        self.host.setPlaceholderText(_t("VPN address or IP of your server, e.g. 10.8.0.1"))
         self.port = QSpinBox()
         self.port.setRange(1, 65535)
         self.port.setValue(int(s.value("port", 22)))
         self.user = QLineEdit(s.value("user", ""))
         self.srv_pw = QLineEdit(link.get("password", ""))
         self.srv_pw.setEchoMode(QLineEdit.Password)
-        self.srv_pw.setPlaceholderText("server password (empty = use the key file)")
+        self.srv_pw.setPlaceholderText(_t("server password (empty = use the key file)"))
         self.key_file = QLineEdit(s.value("key_file", ""))
-        self.key_file.setPlaceholderText("optional: private key file instead of a password")
+        self.key_file.setPlaceholderText(_t("optional: private key file instead of a password"))
         self.rdir = QLineEdit(s.value("rdir", "digonto-sync"))
-        self.rdir.setPlaceholderText("folder that is created on the server")
-        self.remember = QCheckBox("Stay connected on this computer (until I press Disconnect)")
+        self.rdir.setPlaceholderText(_t("folder that is created on the server"))
+        self.remember = QCheckBox(_t("Stay connected on this computer (until I press Disconnect)"))
         self.remember.setChecked(True)
         r1 = QHBoxLayout()
         r1.addWidget(_above("Server (IP / name)", self.host), 3)
@@ -303,9 +309,9 @@ class LoginPanel(fr.Solid):
         self.srv_btns = QWidget()
         hb = QHBoxLayout(self.srv_btns)
         hb.setContentsMargins(0, 0, 0, 0)
-        self.b_connect = QPushButton("Connect")
+        self.b_connect = QPushButton(_t("Connect"))
         self.b_connect.clicked.connect(self.do_connect)
-        self.b_disconnect = QPushButton("Disconnect")
+        self.b_disconnect = QPushButton(_t("Disconnect"))
         self.b_disconnect.clicked.connect(self.do_disconnect)
         hb.addWidget(self.b_connect)
         hb.addWidget(self.b_disconnect)
@@ -315,7 +321,7 @@ class LoginPanel(fr.Solid):
 
         # ---- folder modes
         self.folder = QLineEdit()
-        b = QPushButton("Choose ...")
+        b = QPushButton(_t("Choose ..."))
         b.clicked.connect(self.pick)
         r = QHBoxLayout()
         r.addWidget(self.folder, 1)
@@ -332,10 +338,10 @@ class LoginPanel(fr.Solid):
         v.addWidget(self.err)
         h = QHBoxLayout()
         h.setSpacing(10)
-        self.b_reg = QPushButton("Create account")
+        self.b_reg = QPushButton(_t("Create account"))
         self.b_reg.setMinimumHeight(40)
         self.b_reg.clicked.connect(lambda: self.go(True))
-        self.b_in = QPushButton("Sign in")
+        self.b_in = QPushButton(_t("Sign in"))
         fr.primary(self.b_in)
         self.b_in.setMinimumHeight(40)
         self.b_in.clicked.connect(lambda: self.go(False))
@@ -377,7 +383,7 @@ class LoginPanel(fr.Solid):
         self.srv_fields.setVisible(open_)
         self.srv_btns.setVisible(open_)
         self.b_change.setVisible(connected)
-        self.b_change.setText("Done" if self._changing else "Change")
+        self.b_change.setText(_t("Done") if self._changing else "Change")
         self.b_connect.setEnabled(not connected)
         self.b_disconnect.setEnabled(connected)
         if connected:
@@ -398,10 +404,10 @@ class LoginPanel(fr.Solid):
         s = settings()
         if m == "syncdrive":
             self.folder.setText(s.value("syncdrive_folder", "") or syncdrive_guess())
-            self.folder.setPlaceholderText("your SyncDrive folder")
+            self.folder.setPlaceholderText(_t("your SyncDrive folder"))
         elif m == "folder":
             self.folder.setText(s.value("folder", ""))
-            self.folder.setPlaceholderText("any synced folder, e.g. Dropbox")
+            self.folder.setPlaceholderText(_t("any synced folder, e.g. Dropbox"))
         if srv:
             if Link.connected():
                 self.show_state(True)
@@ -438,10 +444,10 @@ class LoginPanel(fr.Solid):
     def do_connect(self):
         cfg = self.server_cfg()
         if not (cfg["host"] and cfg["user"]):
-            self.err.setText("Enter the server address and the user.")
+            self.err.setText(_t("Enter the server address and the user."))
             return False
         if not cfg["srv_pw"] and not cfg["key_file"]:
-            self.err.setText("Enter the server password (or choose a key file).")
+            self.err.setText(_t("Enter the server password (or choose a key file)."))
             return False
         self.err.setText("")
         self.status.setText("<i>Connecting and preparing the folder on the server ...</i>")
@@ -452,7 +458,7 @@ class LoginPanel(fr.Solid):
         except Exception as e:  # noqa: BLE001
             self.unsetCursor()
             self.show_state(False, f"<b style='color:#FF8FA3'>&#9675; Not connected</b>: {str(e)[:250]}", True)
-            self.err.setText("Could not connect to the server: " + str(e)[:200])
+            self.err.setText(_t("Could not connect to the server: ") + str(e)[:200])
             return False
         self.unsetCursor()
         st = settings()
@@ -472,7 +478,7 @@ class LoginPanel(fr.Solid):
         self.err.setText("")
 
     def pick(self):
-        d = QFileDialog.getExistingDirectory(self, "Choose your sync folder", self.folder.text() or os.path.expanduser("~"))
+        d = QFileDialog.getExistingDirectory(self, _t("Choose your sync folder"), self.folder.text() or os.path.expanduser("~"))
         if d:
             self.folder.setText(d)
 
@@ -485,7 +491,7 @@ class LoginPanel(fr.Solid):
         q = (f"<b>WARNING: the key of {hp} has changed.</b><br>Someone may be intercepting the connection, or the server was "
              f"reinstalled.<br><tt>{fp}</tt><br><br>Trust the new key?" if changed else
              f"First connection to the vault server <b>{hp}</b>.<br>Fingerprint:<br><tt>{fp}</tt><br><br>Trust this server?")
-        ok = QMessageBox.question(self, "Vault server key", q, QMessageBox.Yes | QMessageBox.No,
+        ok = QMessageBox.question(self, _t("Vault server key"), q, QMessageBox.Yes | QMessageBox.No,
                                   QMessageBox.No if changed else QMessageBox.Yes) == QMessageBox.Yes
         if ok:
             s.setValue("vaultkey/" + hp.replace(":", "_"), fp)
@@ -495,7 +501,7 @@ class LoginPanel(fr.Solid):
         email, pw = self.email.text().strip(), self.pw.text()
         mode = self.mode.currentData()
         if not email or not pw:
-            self.err.setText("Enter your e-mail and vault password.")
+            self.err.setText(_t("Enter your e-mail and vault password."))
             return
         if mode == "server" and not Link.connected():
             # connect first, then continue (the buttons used to stay grey until Connect was pressed)
@@ -511,7 +517,7 @@ class LoginPanel(fr.Solid):
             if mode != "server" and not cfg["folder"]:
                 raise VaultError("Choose the folder first.")
             self.setCursor(Qt.WaitCursor)
-            self.err.setText("Opening the vault ...")
+            self.err.setText(_t("Opening the vault ..."))
             QApplication.processEvents()
             where = make_store(cfg, email, self.ask_trust)
             self.vault = Vault.create(where, email, pw) if create else Vault.open(where, email, pw)
@@ -561,7 +567,7 @@ class ShortcutDialog(QDialog):
 
     def __init__(self, parent):
         super().__init__(parent)
-        self.setWindowTitle("Terminal shortcuts")
+        self.setWindowTitle(_t("Terminal shortcuts"))
         f = QFormLayout(self)
         f.addRow(QLabel("Click a box and press the keys you want. The same on Linux, Windows and macOS\n"
                         "(on a Mac, Ctrl means the Cmd key). Ctrl+C with nothing selected still stops a running program."))
@@ -572,9 +578,9 @@ class ShortcutDialog(QDialog):
             self.edits[k] = e
             f.addRow(label, e)
         row = QHBoxLayout()
-        reset = QPushButton("Defaults")
+        reset = QPushButton(_t("Defaults"))
         reset.clicked.connect(lambda: [self.edits[k].setKeySequence(QKeySequence(v)) for k, v in DEFAULT_SHORTCUTS.items()])
-        ok = QPushButton("Save")
+        ok = QPushButton(_t("Save"))
         ok.setDefault(True)
         ok.clicked.connect(self.save)
         row.addWidget(reset)
@@ -594,14 +600,14 @@ class ShortcutDialog(QDialog):
 class HostDialog(QDialog):
     def __init__(self, parent, host=None):
         super().__init__(parent)
-        self.setWindowTitle("Server")
+        self.setWindowTitle(_t("Server"))
         self.setMinimumWidth(520)
         self.h = dict(host or new_host())
         h = self.h
         f = QFormLayout(self)
         self.name = QLineEdit(h["name"])
         self.group = QLineEdit(h["group"])
-        self.group.setPlaceholderText("optional, e.g. Restaurants")
+        self.group.setPlaceholderText(_t("optional, e.g. Restaurants"))
         self.host = QLineEdit(h["host"])
         self.port = QSpinBox()
         self.port.setRange(1, 65535)
@@ -613,14 +619,14 @@ class HostDialog(QDialog):
         self.pw = QLineEdit(h["password"])
         self.pw.setEchoMode(QLineEdit.Password)
         self.key = QPlainTextEdit(h["key"])
-        self.key.setPlaceholderText("-----BEGIN OPENSSH PRIVATE KEY----- ...")
+        self.key.setPlaceholderText(_t("-----BEGIN OPENSSH PRIVATE KEY----- ..."))
         self.key.setFixedHeight(90)
-        kb = QPushButton("Load key file ...")
+        kb = QPushButton(_t("Load key file ..."))
         kb.clicked.connect(self.load_key)
         self.kp = QLineEdit(h["key_pass"])
         self.kp.setEchoMode(QLineEdit.Password)
         self.cmd = QLineEdit(h["command"])
-        self.cmd.setPlaceholderText("optional, runs after login, e.g. cd /var/www")
+        self.cmd.setPlaceholderText(_t("optional, runs after login, e.g. cd /var/www"))
         self.note = QLineEdit(h["note"])
         f.addRow("Name", self.name)
         f.addRow("Group", self.group)
@@ -652,10 +658,10 @@ class HostDialog(QDialog):
         self.err.setStyleSheet("color:#B00020")
         f.addRow(self.err)
         r = QHBoxLayout()
-        ok = QPushButton("Save")
+        ok = QPushButton(_t("Save"))
         ok.setDefault(True)
         ok.clicked.connect(self.save)
-        c = QPushButton("Cancel")
+        c = QPushButton(_t("Cancel"))
         c.clicked.connect(self.reject)
         r.addStretch()
         r.addWidget(c)
@@ -671,7 +677,7 @@ class HostDialog(QDialog):
         self.kp.setEnabled(k)
 
     def load_key(self):
-        p, _ = QFileDialog.getOpenFileName(self, "Private key file", os.path.expanduser("~/.ssh"))
+        p, _ = QFileDialog.getOpenFileName(self, _t("Private key file"), os.path.expanduser("~/.ssh"))
         if p:
             try:
                 self.key.setPlainText(open(p, encoding="utf-8").read())
@@ -680,7 +686,7 @@ class HostDialog(QDialog):
 
     def save(self):
         if not self.host.text().strip():
-            self.err.setText("Enter the host name or IP address.")
+            self.err.setText(_t("Enter the host name or IP address."))
             return
         try:
             from sshkit import forward
@@ -716,7 +722,7 @@ class SessionTab(QWidget):
         top.setContentsMargins(12, 4, 8, 4)
         self.state = QLabel("")
         self.state.setStyleSheet("color:#9F8BB5; font-size:12px;")
-        self.re = QPushButton("Reconnect")
+        self.re = QPushButton(_t("Reconnect"))
         self.re.clicked.connect(self.stop_or_connect)
         self.retrying = False
         self.was_connected = False
@@ -735,7 +741,7 @@ class SessionTab(QWidget):
         self.files_box = fr.Solid()
         fb = QVBoxLayout(self.files_box)
         fb.setContentsMargins(10, 8, 10, 8)
-        self.files_wait = QLabel("Connecting ...")
+        self.files_wait = QLabel(_t("Connecting ..."))
         self.files_wait.setObjectName("dgMuted")
         fb.addWidget(self.files_wait)
         self.session = self.term = None
@@ -804,9 +810,9 @@ class SessionTab(QWidget):
         if self.files is not None:
             self.files.setParent(None)
             self.files = None
-            self.files_wait.setText("Reconnecting ...")
+            self.files_wait.setText(_t("Reconnecting ..."))
             self.files_wait.setVisible(True)
-        self.re.setText("Stop trying")
+        self.re.setText(_t("Stop trying"))
         self.re.setVisible(True)
         self.retry_timer.start(500)
         self.changed.emit()
@@ -822,8 +828,8 @@ class SessionTab(QWidget):
         if self.retrying:
             self.retrying = False
             self.retry_timer.stop()
-            self.re.setText("Reconnect")
-            self.state.setText("Stopped. Press Reconnect to try again.")
+            self.re.setText(_t("Reconnect"))
+            self.state.setText(_t("Stopped. Press Reconnect to try again."))
         else:
             self.connect_now()
 
@@ -835,7 +841,7 @@ class SessionTab(QWidget):
         else:
             q = (f"First connection to <b>{hp}</b>.<br>Server fingerprint ({kind}):<br><tt>{fp}</tt><br><br>"
                  f"Trust this server{keep}?")
-        r = QMessageBox.question(self, "Server key", q, QMessageBox.Yes | QMessageBox.No, QMessageBox.No if changed else QMessageBox.Yes)
+        r = QMessageBox.question(self, _t("Server key"), q, QMessageBox.Yes | QMessageBox.No, QMessageBox.No if changed else QMessageBox.Yes)
         self.session.answer_hostkey(r == QMessageBox.Yes)
 
     def on_connected(self):
@@ -843,7 +849,7 @@ class SessionTab(QWidget):
             self.term.screen.feed(b"\x1b[32m[reconnected]\x1b[0m\r\n")
         self.retrying = False
         self.was_connected = True
-        self.re.setText("Reconnect")
+        self.re.setText(_t("Reconnect"))
         self.re.setVisible(False)
         u = self.host.get("user")
         self.state.setText(f"Connected: {u + '@' if u else ''}{self.host['host']}")
@@ -872,17 +878,17 @@ class SessionTab(QWidget):
             return
         self.retrying = False
         self.retry_timer.stop()
-        self.re.setText("Reconnect")
+        self.re.setText(_t("Reconnect"))
         self.state.setText(f"<span style='color:{ERR}'>Could not connect: {msg}</span>")
         self.re.setVisible(True)
-        self.files_wait.setText("Not connected - press Reconnect.")
+        self.files_wait.setText(_t("Not connected - press Reconnect."))
         self.changed.emit()
 
     def on_closed(self):
         if self.was_connected:
             self.lose("Connection lost")
         else:
-            self.state.setText("Session ended.")
+            self.state.setText(_t("Session ended."))
             self.re.setVisible(True)
         self.changed.emit()
 
@@ -985,22 +991,22 @@ class GuestPanel(fr.GlassPanel):
             logo.setPixmap(pm)
         logo.setAlignment(Qt.AlignCenter)
         v.addWidget(logo)
-        name = QLabel("Digonto SSH")
+        name = QLabel(_t("Digonto SSH"))
         name.setAlignment(Qt.AlignCenter)
         name.setStyleSheet("font-weight:700; font-size:14px;")
         v.addWidget(name)
         self.horizon = HorizonView(still=fr.reduce_motion())
         v.addWidget(self.horizon, 1)
-        lab = fr.section("Guest mode")
+        lab = fr.section(_t("Guest mode"))
         lab.setAlignment(Qt.AlignCenter)
         v.addWidget(lab)
-        hint = QLabel("Nothing is saved. Sign in to keep your servers.")
+        hint = QLabel(_t("Nothing is saved. Sign in to keep your servers."))
         hint.setObjectName("dgMuted")
         hint.setWordWrap(True)
         hint.setAlignment(Qt.AlignCenter)
         hint.setStyleSheet("font-size:11px;")
         v.addWidget(hint)
-        b = fr.primary(QPushButton("Sign in"))
+        b = fr.primary(QPushButton(_t("Sign in")))
         b.setCursor(Qt.PointingHandCursor)
         b.clicked.connect(self.sign_in.emit)
         v.addWidget(b)
@@ -1015,19 +1021,19 @@ class LockedPanel(fr.GlassPanel):
         self.setFixedWidth(260)
         v = QVBoxLayout(self)
         v.setContentsMargins(16, 16, 16, 16)
-        v.addWidget(fr.section("Servers"))
+        v.addWidget(fr.section(_t("Servers")))
         v.addStretch(1)
         ic = QLabel()
         ic.setPixmap(fr.stroke_icon(fr.GLYPH["lock"], 34, "#BBA6CF", 1.6).pixmap(34, 34))
         ic.setAlignment(Qt.AlignCenter)
         v.addWidget(ic)
-        t = QLabel("Sign in to see your saved servers")
+        t = QLabel(_t("Sign in to see your saved servers"))
         t.setObjectName("dgMuted")
         t.setAlignment(Qt.AlignCenter)
         t.setWordWrap(True)
         v.addWidget(t)
         v.addStretch(1)
-        b = QPushButton("Work as guest instead")
+        b = QPushButton(_t("Work as guest instead"))
         b.setCursor(Qt.PointingHandCursor)
         b.clicked.connect(self.as_guest.emit)
         v.addWidget(b)
@@ -1051,7 +1057,7 @@ class ServersPanel(fr.GlassPanel):
         lv = QVBoxLayout(left)
         lv.setContentsMargins(0, 8, 0, 0)
         self.search = QLineEdit()
-        self.search.setPlaceholderText("Search servers ...")
+        self.search.setPlaceholderText(_t("Search servers ..."))
         self.search.addAction(fr.stroke_icon(fr.GLYPH["search"], 16, "#BBA6CF"), QLineEdit.LeadingPosition)
         self.search.textChanged.connect(win.fill)
         lv.addWidget(self.search)
@@ -1076,7 +1082,7 @@ class ServersPanel(fr.GlassPanel):
         self.tree.customContextMenuRequested.connect(self.context)
         lv.addWidget(self.tree, 1)
         row = QHBoxLayout()
-        add = QPushButton("  Add server")
+        add = QPushButton(_t("  Add server"))
         add.setIcon(fr.stroke_icon(fr.GLYPH["plus"], 16))
         add.setCursor(Qt.PointingHandCursor)
         add.clicked.connect(win.add)
@@ -1088,24 +1094,24 @@ class ServersPanel(fr.GlassPanel):
         row.addWidget(ed)
         row.addWidget(de)
         lv.addLayout(row)
-        self.tabs.addTab(left, "Servers")
+        self.tabs.addTab(left, _t("Servers"))
         known_tab = QWidget()
         kv = QVBoxLayout(known_tab)
         kv.setContentsMargins(0, 8, 0, 0)
-        kl = QLabel("Servers you trusted. Remove one and you are asked to trust it again the next time you connect.")
+        kl = QLabel(_t("Servers you trusted. Remove one and you are asked to trust it again the next time you connect."))
         kl.setWordWrap(True)
         kl.setObjectName("dgMuted")
         kv.addWidget(kl)
         self.known = QTreeWidget()
         self.known.setRootIsDecorated(False)
-        self.known.setHeaderLabels(["Server (host:port)", "Fingerprint"])
+        self.known.setHeaderLabels([_t("Server (host:port)"), "Fingerprint"])
         self.known.setSelectionMode(QTreeWidget.ExtendedSelection)
         self.known.setColumnWidth(0, 140)
         kv.addWidget(self.known, 1)
-        kb = QPushButton("Remove selected")
+        kb = QPushButton(_t("Remove selected"))
         kb.clicked.connect(win.forget_known)
         kv.addWidget(kb)
-        self.tabs.addTab(known_tab, "Known hosts")
+        self.tabs.addTab(known_tab, _t("Known hosts"))
         # the account chip
         chip = QWidget()
         chip.setStyleSheet("QWidget#chip { background: rgba(255,255,255,0.06); border-radius: 10px; }")
@@ -1144,10 +1150,10 @@ class ServersPanel(fr.GlassPanel):
             return
         self.tree.setCurrentItem(it)
         m = QMenu(self)
-        m.addAction("Connect", lambda: self.win.connect_item(it))
-        m.addAction("Edit ...", self.win.edit)
+        m.addAction(_t("Connect"), lambda: self.win.connect_item(it))
+        m.addAction(_t("Edit ..."), self.win.edit)
         m.addSeparator()
-        m.addAction("Delete ...", self.win.delete)
+        m.addAction(_t("Delete ..."), self.win.delete)
         m.exec(self.tree.viewport().mapToGlobal(pos))
 
 
@@ -1213,11 +1219,11 @@ class StartChoice(QWidget):
             logo.setPixmap(pm)
         logo.setAlignment(Qt.AlignCenter)
         v.addWidget(logo)
-        t = QLabel("How do you want to work?")
+        t = QLabel(_t("How do you want to work?"))
         t.setAlignment(Qt.AlignCenter)
         t.setStyleSheet("font-size:22px; font-weight:700;")
         v.addWidget(t)
-        s = QLabel("You can switch at any time from the left panel.")
+        s = QLabel(_t("You can switch at any time from the left panel."))
         s.setAlignment(Qt.AlignCenter)
         s.setStyleSheet("font-size:13px; color:#D9C8E6;")
         v.addWidget(s)
@@ -1228,7 +1234,7 @@ class StartChoice(QWidget):
                    "Your saved servers from the encrypted vault (own server, SyncDrive or Dropbox).", main=True)
         v.addWidget(g)
         v.addWidget(a)
-        self.remember = QCheckBox("Remember my choice and don't ask again")
+        self.remember = QCheckBox(_t("Remember my choice and don't ask again"))
         self.remember.setStyleSheet("color:#D9C8E6;")
         v.addWidget(self.remember)
         g.clicked.connect(lambda: self.chosen.emit("guest", self.remember.isChecked()))
@@ -1370,19 +1376,19 @@ class Main(QMainWindow):
         ic.setPixmap(fr.stroke_icon(fr.GLYPH["server"], 44, "#8F7AA8", 1.4).pixmap(44, 44))
         ic.setAlignment(Qt.AlignCenter)
         v.addWidget(ic)
-        t = QLabel("Double-click a server on the left to connect")
+        t = QLabel(_t("Double-click a server on the left to connect"))
         t.setAlignment(Qt.AlignCenter)
         t.setStyleSheet("font-size:16px; font-weight:600;")
         v.addWidget(t)
-        s = QLabel("or press + for a local terminal or a quick connection to any address")
+        s = QLabel(_t("or press + for a local terminal or a quick connection to any address"))
         s.setAlignment(Qt.AlignCenter)
         s.setObjectName("dgMuted")
         v.addWidget(s)
         row = QHBoxLayout()
         row.addStretch(1)
-        a = fr.primary(QPushButton("Add server"))
+        a = fr.primary(QPushButton(_t("Add server")))
         a.clicked.connect(self.add)
-        b = QPushButton("Local terminal")
+        b = QPushButton(_t("Local terminal"))
         b.clicked.connect(lambda: self.new_local())
         row.addWidget(a)
         row.addWidget(b)
@@ -1394,27 +1400,27 @@ class Main(QMainWindow):
 
     def _menus(self):
         mb = self.menuBar()
-        f = mb.addMenu("File")
-        f.addAction("New Tab", lambda: self.new_local(), QKeySequence("Ctrl+Shift+T"))
-        f.addAction("New Window", self.new_window, QKeySequence("Ctrl+Shift+N"))
-        f.addAction("Connect to Server ...", self.quick_dialog)
-        self.act_add = f.addAction("Add Server ...", self.add)
+        f = mb.addMenu(_t("File"))
+        f.addAction(_t("New Tab"), lambda: self.new_local(), QKeySequence("Ctrl+Shift+T"))
+        f.addAction(_t("New Window"), self.new_window, QKeySequence("Ctrl+Shift+N"))
+        f.addAction(_t("Connect to Server ..."), self.quick_dialog)
+        self.act_add = f.addAction(_t("Add Server ..."), self.add)
         f.addSeparator()
-        f.addAction("Close Tab", lambda: self.close_tab(self.bar.currentIndex()), QKeySequence("Ctrl+Shift+W"))
-        f.addAction("Quit", self.close, QKeySequence.Quit)
-        e = mb.addMenu("Edit")
-        e.addAction("Copy", lambda: self._term() and self._term().copy())
-        e.addAction("Paste", lambda: self._term() and self._term().paste())
+        f.addAction(_t("Close Tab"), lambda: self.close_tab(self.bar.currentIndex()), QKeySequence("Ctrl+Shift+W"))
+        f.addAction(_t("Quit"), self.close, QKeySequence.Quit)
+        e = mb.addMenu(_t("Edit"))
+        e.addAction(_t("Copy"), lambda: self._term() and self._term().copy())
+        e.addAction(_t("Paste"), lambda: self._term() and self._term().paste())
         e.addSeparator()
-        e.addAction("Terminal Shortcuts ...", lambda: ShortcutDialog(self).exec())
-        v = mb.addMenu("View")
-        v.addAction("Bigger Text", lambda: self._term() and self._term().zoom(1))
-        v.addAction("Smaller Text", lambda: self._term() and self._term().zoom(-1))
+        e.addAction(_t("Terminal Shortcuts ..."), lambda: ShortcutDialog(self).exec())
+        v = mb.addMenu(_t("View"))
+        v.addAction(_t("Bigger Text"), lambda: self._term() and self._term().zoom(1))
+        v.addAction(_t("Smaller Text"), lambda: self._term() and self._term().zoom(-1))
         v.addSeparator()
-        v.addAction("Terminal Colours and Font ...", self.terminal_settings)
-        v.addAction("Files on the Server (SFTP)", lambda: (self.sftp.isEnabled() and self.sftp.click()))
-        h = mb.addMenu("Help")
-        h.addAction("About Digonto SSH", self.about)
+        v.addAction(_t("Terminal Colours and Font ..."), self.terminal_settings)
+        v.addAction(_t("Files on the Server (SFTP)"), lambda: (self.sftp.isEnabled() and self.sftp.click()))
+        h = mb.addMenu(_t("Help"))
+        h.addAction(_t("About Digonto SSH"), self.about)
         for menu in (f, e, v, h):                   # shortcuts also work when the menus live in the top bar
             for a in menu.actions():
                 if not a.shortcut().isEmpty():
@@ -1595,7 +1601,7 @@ class Main(QMainWindow):
         ssh = isinstance(w, SessionTab)
         self.sftp.setEnabled(ssh and w.connected_now())
         self.sftp.setChecked(bool(ssh and w.files_shown()))
-        self.sftp.setToolTip("Files on the server (SFTP)" if ssh else "SFTP works in SSH tabs (connect to a server with +)")
+        self.sftp.setToolTip(_t("Files on the server (SFTP)") if ssh else "SFTP works in SSH tabs (connect to a server with +)")
 
     def toggle_sftp(self, on):
         w = self.current_tab()
@@ -1637,18 +1643,18 @@ class Main(QMainWindow):
         box = QWidget()
         bv = QVBoxLayout(box)
         bv.setContentsMargins(10, 6, 10, 8)
-        lab = QLabel("Connect to server")
+        lab = QLabel(_t("Connect to server"))
         lab.setStyleSheet("font-size:12px; font-weight:600; color:#C9B6DA;")
         bv.addWidget(lab)
         row = QHBoxLayout()
         ed = QLineEdit()
-        ed.setPlaceholderText("user@host:port")
+        ed.setPlaceholderText(_t("user@host:port"))
         ed.setMinimumWidth(230)
-        go = fr.primary(QPushButton("Connect"))
+        go = fr.primary(QPushButton(_t("Connect")))
         row.addWidget(ed, 1)
         row.addWidget(go)
         bv.addLayout(row)
-        note = QLabel("Password or key is asked next." + (" Nothing is saved in guest mode." if self.mode == "guest" else ""))
+        note = QLabel(_t("Password or key is asked next.") + (" Nothing is saved in guest mode." if self.mode == "guest" else ""))
         note.setStyleSheet("font-size:11px; color:#8F7AA8;")
         bv.addWidget(note)
         wa = QWidgetAction(m)
@@ -1670,7 +1676,7 @@ class Main(QMainWindow):
         m.exec(self.plus.mapToGlobal(self.plus.rect().bottomLeft()))
 
     def quick_dialog(self):
-        text, ok = QInputDialog.getText(self, "Connect to server", "Address (user@host:port):")
+        text, ok = QInputDialog.getText(self, _t("Connect to server"), "Address (user@host:port):")
         if ok:
             self.quick_connect(text)
 
@@ -1681,11 +1687,11 @@ class Main(QMainWindow):
                 QMessageBox.warning(self, APP_NAME, "Write the address like  user@host  or  user@host:2222")
             return
         if not t["user"]:
-            u, ok = QInputDialog.getText(self, "Connect to server", f"User name on {t['host']}:")
+            u, ok = QInputDialog.getText(self, _t("Connect to server"), f"User name on {t['host']}:")
             if not ok or not u.strip():
                 return
             t["user"] = u.strip()
-        pw, ok = QInputDialog.getText(self, "Connect to server",
+        pw, ok = QInputDialog.getText(self, _t("Connect to server"),
                                       f"Password for {t['user']}@{t['host']}\n(leave empty to use your SSH key / agent):",
                                       QLineEdit.Password)
         if not ok:
@@ -1744,9 +1750,9 @@ class Main(QMainWindow):
         n = len(self.vault.data["hosts"])
         self.servers.avatar.setText((self.vault.email[:1] or "?").upper())
         who = self.vault.email or "Signed in"
-        self.servers.who.setText("Signed in")
+        self.servers.who.setText(_t("Signed in"))
         self.servers.who.setToolTip(f"{who}\nVault: {self.vault.path}")
-        self.servers.sync.setText("Vault synced")
+        self.servers.sync.setText(_t("Vault synced"))
         self.servers.sync.setToolTip(f"{n} server{'s' if n != 1 else ''} in the vault")
 
     def _dot(self, on):
@@ -1833,9 +1839,9 @@ class Main(QMainWindow):
 
     def gear_menu(self):
         m = QMenu(self)
-        m.addAction("Terminal colours and font ...", self.terminal_settings)
-        m.addAction("Terminal shortcuts ...", lambda: ShortcutDialog(self).exec())
-        st = m.addMenu("When Digonto SSH starts")
+        m.addAction(_t("Terminal colours and font ..."), self.terminal_settings)
+        m.addAction(_t("Terminal shortcuts ..."), lambda: ShortcutDialog(self).exec())
+        st = m.addMenu(_t("When Digonto SSH starts"))
         cur = settings().value("start_mode", "ask")
         for key, label in (("ask", "Ask me"), ("guest", "Work as guest"), ("account", "Work with account")):
             a = st.addAction(label, lambda k=key: settings().setValue("start_mode", k))
@@ -1843,13 +1849,13 @@ class Main(QMainWindow):
             a.setChecked(cur == key)
         m.addSeparator()
         if self.mode == "guest":
-            m.addAction("Sign in to your account ...", lambda: self.set_mode("account"))
+            m.addAction(_t("Sign in to your account ..."), lambda: self.set_mode("account"))
         else:
-            m.addAction("Work as guest", lambda: self.set_mode("guest"))
+            m.addAction(_t("Work as guest"), lambda: self.set_mode("guest"))
         if self.vault is not None:
-            m.addAction("Account ...", lambda: self.account_menu(self.gear))
+            m.addAction(_t("Account ..."), lambda: self.account_menu(self.gear))
         m.addSeparator()
-        m.addAction("About Digonto SSH", self.about)
+        m.addAction(_t("About Digonto SSH"), self.about)
         m.exec(self.gear.mapToGlobal(self.gear.rect().bottomRight()) - QPoint(m.sizeHint().width(), 0))
 
     def terminal_settings(self):
@@ -1869,13 +1875,13 @@ class Main(QMainWindow):
         if self.vault is None:
             return
         m = QMenu(self)
-        a1 = m.addAction("Change password ...")
-        a3 = m.addAction("Show sync file location")
+        a1 = m.addAction(_t("Change password ..."))
+        a3 = m.addAction(_t("Show sync file location"))
         m.addSeparator()
-        a2 = m.addAction("Sign out")
+        a2 = m.addAction(_t("Sign out"))
         r = m.exec(anchor.mapToGlobal(anchor.rect().bottomLeft()) if anchor else self.cursor().pos())
         if r == a1:
-            p, ok = QInputDialog.getText(self, "Change password", "New password (min. 8 characters)\nUse it on your other computers next time:",
+            p, ok = QInputDialog.getText(self, _t("Change password"), "New password (min. 8 characters)\nUse it on your other computers next time:",
                                          QLineEdit.Password)
             if ok:
                 try:

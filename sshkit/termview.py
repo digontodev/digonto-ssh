@@ -1,4 +1,10 @@
 """Terminal widget: draws an emulator Screen, sends keys to the SSH session."""
+try:
+    from digonto_i18n import tr as _t
+except ImportError:  # pragma: no cover
+    def _t(s):
+        return s
+
 import sys
 
 from PySide6.QtCore import QElapsedTimer, QPoint, QRect, Qt, QTimer
@@ -432,15 +438,15 @@ class TermView(QWidget):
 
     def _menu(self, gpos):
         m = QMenu(self)
-        cp = m.addAction("Copy", self.copy)
+        cp = m.addAction(_t("Copy"), self.copy)
         cp.setShortcut(QKeySequence(SHORTCUTS["copy"]))
         cp.setEnabled(bool(self._sel_norm()))
-        ps = m.addAction("Paste", self.paste)
+        ps = m.addAction(_t("Paste"), self.paste)
         ps.setShortcut(QKeySequence(SHORTCUTS["paste"]))
         ps.setEnabled(bool(QGuiApplication.clipboard().text()))
-        m.addAction("Select all", self.select_all)
+        m.addAction(_t("Select all"), self.select_all)
         m.addSeparator()
-        m.addAction("Clear history", self.clear_history).setEnabled(bool(self.screen.scroll))
+        m.addAction(_t("Clear history"), self.clear_history).setEnabled(bool(self.screen.scroll))
         m.exec(gpos)
 
     # ---- mouse reporting for programs that ask for it (vim, htop, mc, tmux ...). Hold Shift to select text instead.
