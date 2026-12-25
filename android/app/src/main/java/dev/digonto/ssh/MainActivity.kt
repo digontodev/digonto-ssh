@@ -158,7 +158,7 @@ class MainActivity : AppCompatActivity() {
     private fun card(title: String, sub: String, dot: Int?, onClick: () -> Unit) = LinearLayout(this).apply {
         orientation = LinearLayout.VERTICAL
         setPadding(dp(16), dp(12), dp(16), dp(12))
-        background = GradientDrawable().apply { cornerRadius = dpf(14f); setColor(Color.WHITE); setStroke(dp(1), dot ?: Dg.LINE) }
+        background = GradientDrawable().apply { cornerRadius = dpf(14f); setColor(Dg.CARD); setStroke(dp(1), dot ?: Dg.LINE) }
         addView(TextView(this@MainActivity).apply { text = title; textSize = 16f; setTextColor(Dg.INK); setTypeface(typeface, Typeface.BOLD) })
         addView(TextView(this@MainActivity).apply { text = sub; textSize = 13f; setTextColor(Dg.SOFT); typeface = Typeface.MONOSPACE })
         setOnClickListener { onClick() }
